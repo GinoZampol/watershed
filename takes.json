@@ -1,0 +1,190 @@
+{
+  "title": "Watershed",
+  "fps": 60,
+  "width": 3840,
+  "height": 2160,
+  "frames": 2400,
+  "music": "Vastness by Andrew Ev",
+  "shots": [
+    {
+      "id": 0,
+      "shutter": 0.407,
+      "mirror": 1,
+      "revision": "ceebf1d75ab57bde",
+      "start": 0,
+      "end": 366,
+      "take": "winter",
+      "environment": {},
+      "spans": [
+        {
+          "first": 0,
+          "end": 366,
+          "samples": 28,
+          "chunk": 60
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "shutter": 0.417,
+      "mirror": 3,
+      "revision": "63c05f318d2c8583",
+      "start": 366,
+      "end": 732,
+      "take": "alps",
+      "environment": {
+        "FOREST_Z": "1"
+      },
+      "spans": [
+        {
+          "first": 366,
+          "end": 732,
+          "samples": 27,
+          "chunk": 60
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "shutter": 0.417,
+      "mirror": 3,
+      "revision": "63c05f318d2c8583",
+      "start": 732,
+      "end": 976,
+      "take": "alps",
+      "environment": {
+        "FOREST_Z": "1"
+      },
+      "spans": [
+        {
+          "first": 732,
+          "end": 976,
+          "samples": 24,
+          "chunk": 60
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "shutter": 0.411,
+      "mirror": 3,
+      "revision": "63c05f318d2c8583",
+      "start": 976,
+      "end": 1220,
+      "take": "alps",
+      "environment": {
+        "FOREST_Z": "1"
+      },
+      "spans": [
+        {
+          "first": 976,
+          "end": 1220,
+          "samples": 30,
+          "chunk": 60
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "shutter": 0.393,
+      "mirror": 1,
+      "revision": "107e2f7b2cccec3d",
+      "start": 1220,
+      "end": 1464,
+      "take": "cove",
+      "environment": {},
+      "spans": [
+        {
+          "first": 1220,
+          "end": 1464,
+          "samples": 30,
+          "chunk": 60
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "shutter": 0.413,
+      "mirror": 1,
+      "revision": "be352cbcc9645169",
+      "start": 1464,
+      "end": 1831,
+      "take": "reef",
+      "environment": {},
+      "spans": [
+        {
+          "first": 1464,
+          "end": 1644,
+          "samples": 36,
+          "chunk": 60
+        },
+        {
+          "first": 1644,
+          "end": 1831,
+          "samples": 8,
+          "chunk": 30
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "shutter": 0.369,
+      "mirror": 3,
+      "revision": "ff760ebd37557829",
+      "start": 1831,
+      "end": 2075,
+      "take": "dusk",
+      "environment": {
+        "FOREST_Z": "1"
+      },
+      "spans": [
+        {
+          "first": 1831,
+          "end": 1951,
+          "samples": 15,
+          "chunk": 30
+        },
+        {
+          "first": 1951,
+          "end": 2075,
+          "samples": 9,
+          "chunk": 30
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "shutter": 0.417,
+      "mirror": 3,
+      "revision": "ff760ebd37557829",
+      "start": 2075,
+      "end": 2400,
+      "take": "dusk",
+      "environment": {
+        "FOREST_Z": "1"
+      },
+      "spans": [
+        {
+          "first": 2075,
+          "end": 2400,
+          "samples": 9,
+          "chunk": 30
+        }
+      ]
+    }
+  ],
+  "exports": [
+    {
+      "file": "Watershed.mp4",
+      "width": 3840,
+      "preset": "medium",
+      "crf": 12
+    },
+    {
+      "file": "Watershed-HD.mp4",
+      "width": 1920,
+      "preset": "fast",
+      "crf": 14
+    }
+  ]
+}

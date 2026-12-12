@@ -1,0 +1,26 @@
+// Optical thickness along the sun path, evaluated for four elevations.
+#include "math.glsl"
+layout(local_size_x=8,local_size_y=8) in;
+layout(rgba8,binding=0) writeonly uniform image2D veil;
+uniform ivec2 shift;
+uniform sampler3D fogmap;
+uniform sampler2D clouds;
+uniform vec3 sun,fogOrigin,fogScale;
+void main(){
+ ivec2 id=ivec2(gl_GlobalInvocationID.xy)+shift;
+ vec2 p=fogOrigin.xy+fogScale.xy*(vec2(id)+.5)/vec2(imageSize(veil));
+ vec2 slope=sun.xy/sun.z;
+ vec4 tau=vec4(0.);
+ for(float z=423.;z<1658.;z+=19.3){
+    vec3 uv=(vec3(p+slope*z,z)-fogOrigin)/fogScale;
+    if(any(lessThan(uv,vec3(.001)))||any(greaterThan(uv,vec3(.999))))continue;
+    float density=textureLod(fogmap,uv,0.).x;
+    tau+=density*(19.3*.0061/sun.z)*step(vec4(0.,734.,976.,1279.),vec4(z));
+ }
+ vec3 d=normalize(vec3(p+slope*4410.,4410.));
+ vec2 skyUv=vec2(atan(d.x,d.y)/2.94+.5,asin(clamp(d.z,0.,1.))/1.46);
+ float top=textureLod(clouds,skyUv,3.).a;
+ float strength=fb(.5,.46,max(abs(skyUv.x-.5),abs(skyUv.y-.5)));
+ vec4 t=mix(vec4(.165),vec4(1.),exp(-tau))*(1.-strength*.584*(1.-top));
+ imageStore(veil,id,t);
+}

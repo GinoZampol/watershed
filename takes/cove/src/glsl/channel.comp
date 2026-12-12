@@ -1,0 +1,17 @@
+layout(local_size_x=8,local_size_y=8) in;
+layout(r32f,binding=0) writeonly uniform image2D dest;
+uniform sampler2D prev,coefficient;
+void main(){
+ ivec2 id=ivec2(gl_GlobalInvocationID.xy);
+ ivec2 wh=textureSize(prev,0);
+ if(id.x>=wh.x||id.y>=wh.y)return;
+ vec4 k=texelFetch(coefficient,id,0);
+ float a=texelFetch(prev,id,0).x;
+ if(dot(k,vec4(1.))>.5){
+   ivec2 x=ivec2(1,0),y=ivec2(0,1);
+   vec4 nbr=vec4(texelFetch(prev,max(ivec2(0),id-y),0).x,texelFetch(prev,min(wh-1,id+y),0).x,
+      texelFetch(prev,id-x,0).x,texelFetch(prev,id+x,0).x);
+   a=mix(a,dot(nbr,k),.91);
+ }
+ imageStore(dest,id,vec4(a));
+}

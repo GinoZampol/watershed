@@ -1,0 +1,69 @@
+// An isometric material volume. The surface cuts through a geological joint
+// network in 3D. A continuous halo at the boundary lets the volume tile.
+#include "math.glsl"
+layout(local_size_x=8,local_size_y=8,local_size_z=1) in;
+layout(r32f,binding=0) writeonly uniform image3D jointmap;
+uniform int slice;
+const int CELLS=11;
+float periodic(vec3 p,int count){
+ vec3 q=p*float(count);
+ vec3 a=floor(q),b=fract(q);
+ vec3 c=mod(a,float(count));
+ vec3 d=mod(a+1.,float(count));
+ b=b*b*(3.-2.*b);
+ vec3 low=vec3(c.xy,c.z);
+ // Only a narrow strip at the outermost boundary requires wrapping.
+ if(all(lessThan(c,vec3(float(count-1)))))return nv(c+b+vec3(43.,9.,58.));
+ vec3 e=vec3(43.,9.,58.);
+ float a0=mix(nv(c+e),nv(vec3(d.x,c.yz)+e),b.x);
+ float b0=mix(nv(vec3(c.x,d.y,c.z)+e),nv(vec3(d.xy,c.z)+e),b.x);
+ float a1=mix(nv(vec3(c.xy,d.z)+e),nv(vec3(d.x,c.y,d.z)+e),b.x);
+ float b1=mix(nv(vec3(c.x,d.yz)+e),nv(d+e),b.x);
+ return mix(mix(a0,b0,b.y),mix(a1,b1,b.y),b.z);
+}
+vec3 jitter(ivec3 cell){
+ ivec3 block=(cell+CELLS)%CELLS;
+ int i=block.x+block.y*CELLS+block.z*CELLS*CELLS;
+ return rand4(vec2(ivec2(i&127,i>>7)+ivec2(130,46))).rgb;
+}
+float stone(vec3 p){
+ float grain=periodic(p,47);
+ float small=periodic(p.yzx,92);
+ float broad=periodic(p.zxy,6);
+ float corrugate=periodic(p.yzx,17);
+ float pressure=periodic(p+vec3(.183,.376,.015),8);
+ vec3 q=p*float(CELLS)+.248*vec3(broad,pressure,corrugate)+.061*grain;
+ vec3 local=fract(q);
+ ivec3 root=ivec3(floor(q));
+ float first=10.,second=10.;
+ vec3 near1=vec3(0.),near2=vec3(0.),tilt=vec3(0.);
+ for(int k=-1;k<=1;k++)for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+    ivec3 r=ivec3(i,j,k);
+    vec3 hash=jitter(r+root)-.5;
+    vec3 delta=vec3(r)+.5+.87*hash-local;
+    float dist=dot(delta,delta);
+    if(dist<first){
+       second=first;near2=near1;first=dist;near1=delta;tilt=hash;
+    }else if(dist<second){second=dist;near2=delta;}
+ }
+ float d=(second-first)/max(.001,2.*length(near1-near2));
+ float fracture=.83*fb(-.011,.092,d)+.17*fb(.015,.312,d);
+ float slope=dot(near1,vec3(.18,.23,.26)*tilt);
+ float stress=fb(-.67,.37,pressure+.28*broad);
+ float open=fb(-.19,.67,corrugate*.58+broad+.47*pressure+.19*grain);
+ float value=(.023+.117*open)*(.29*tilt.y-.47+fracture)+.66*slope;
+ float level=p.z*14.+p.y*4.+.31*broad+.21*corrugate+.082*grain;
+ float bedding=fract(level);
+ float face=bedding-fb(.823,1.,bedding);
+ value+=.107*face*(.234+.766*fb(-.494,.53,broad-.34*pressure));
+ float blade=abs(corrugate+.27*grain+.39*pressure-.21*broad);
+ value+=.097*(.38-blade)*(.46+.54*stress);
+ value+=.098*pressure+.053*corrugate+.027*grain+.0117*small;
+ value-=.034*abs(broad+.58*corrugate+.25*grain);
+ return value;
+}
+void main(){
+ ivec3 id=ivec3(gl_GlobalInvocationID.xy,slice+int(gl_GlobalInvocationID.z));
+ vec3 p=(vec3(id)+.5)/vec3(imageSize(jointmap));
+ imageStore(jointmap,id,vec4(stone(p)));
+}

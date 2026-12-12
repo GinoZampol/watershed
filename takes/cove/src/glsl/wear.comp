@@ -1,0 +1,61 @@
+// Drainage on the upland height field. Each texel routes its discharge to
+// downslope neighbours in proportion to the squared fall, then the
+// receiving valley rebalances the bed load towards the angle of repose.
+#include "math.glsl"
+layout(local_size_x=16,local_size_y=16) in;
+layout(rg32f,binding=0) writeonly uniform image2D dest;
+uniform sampler2D form;
+uniform vec4 domain;
+uniform int phase;
+uniform int steps;
+vec2 geth(ivec2 p){return texelFetch(form,clamp(p,ivec2(0),textureSize(form,0)-1),0).rg;}
+void main(){
+ ivec2 id=ivec2(gl_GlobalInvocationID.xy);
+ vec2 p=domain.xy+(vec2(id)+.5)*domain.z;
+ vec2 a=geth(id);
+ float z=a.x;
+ float age=float(phase)/float(steps);
+ float high=fb(45.,352.,z);
+ if(z<-.64||max(abs(p.x),abs(p.y))>domain.w*.499){
+    imageStore(dest,id,vec4(z,0.,0.,1.));return;
+ }
+ vec2 bed=turn(.39)*p+vec2(.34*z,-.29*z);
+ float competent=fb(-.237,.532,n(bed/154.+11.)+.489*n(p/51.+33.)+.23*n(p/18.3+21.));
+ float dyke=fb(-.36,.41,n(vec2(bed.x+bed.y*.26,z+.16*p.x-.21*p.y)/vec2(164.,43.)));
+ float rock=.71*competent+.29*dyke;
+ float limit=.54+.33*rock+fb(146.,741.,z)*(.42+1.12*rock);
+ float dx=domain.z;
+ float den=0.,water=1.,maxDown=0.,maxUp=0.,net=0.,flux=0.;
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+    if(i==0&&j==0)continue;
+    ivec2 o=ivec2(i,j);
+    vec2 h=geth(id+o);
+    float d=h.x-z;
+    float m=(i*j!=0)?.7071068:1.;
+    float s=d*m/dx;
+    float area=s*s*m;
+    if(s>0.){
+        water+=area*h.y;
+        maxUp=max(maxUp,s);
+    }else{
+        den+=area;
+        maxDown=max(maxDown,-s);
+    }
+    net+=d*m;
+    flux+=(max(s-limit,0.)+min(s+limit,0.))*dx*m;
+ }
+ water=min(water,137.);
+ float carried=min(377.,.963*water/max(.08,den));
+ // A short phase of scree collapse precedes erosion of the softer layers.
+ float runoff=min(log(1.+max(0.,water-1.6)),4.);
+ float apron=fb(.57,1.4,maxDown+.4*high);
+ float hydraulic=runoff*runoff*mix(.00116,.0051,apron)*(.712+.47*rock);
+ float scour=hydraulic*min(maxDown,2.1)*(.78+.46*(1.-rock));
+ float talus=hydraulic*fb(.8,.21,maxDown)*min(maxUp,1.58)*.491;
+ float slope=flux*mix(.121,.048,fb(.02,.39,age));
+ float smoothing=net*(.00172+.0084*fb(.24,0.,age))*(1.16-.602*high);
+ float abrasion=dx*(talus-scour)*fb(.019,.14,age)*fb(1.,.876,age);
+ float mask=fb(3.,56.,z)*fb(.5,.46,max(abs(p.x),abs(p.y))/domain.w);
+ float value=z+mask*(slope+smoothing+abrasion*(.54+.46*high));
+ imageStore(dest,id,vec4(value,carried,0.,1.));
+}

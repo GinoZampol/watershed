@@ -1,0 +1,5 @@
+* text=auto eol=lf
+# The frozen production code is hashed as raw bytes in build.py.
+takes/** -text
+*.jpg binary
+*.webp binary

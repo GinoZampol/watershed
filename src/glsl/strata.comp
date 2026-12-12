@@ -1,0 +1,73 @@
+// Broken banks of altocumulus. Bake moments of the in-scattered light
+// separately so the sunset palette can vary without recomputing the volume.
+#include "math.glsl"
+#include "sky_lens.glsl"
+#include "shell.glsl"
+layout(local_size_x=8,local_size_y=8) in;
+layout(rgba16f,binding=0) writeonly uniform image2D dest;
+uniform ivec2 shift;
+uniform int steps;
+uniform vec3 sun;
+
+float crystal(vec3 p,int oct){
+    float h=shellAltitude(p)-shellHeight;
+    if(abs(h)>485.)return 0.;
+    vec2 g=turn(.251)*p.xy;
+    // Alternating bands of rising air stretch across the prevailing wind.
+    vec2 a=g/vec2(8704.,2106.);
+    a+=.288*warp(g/10527.+vec2(4.,2.));
+    float layer=n(a)+.505*n(a*1.72+vec2(13.71,5.3))+.239*n(a*3.1+vec2(21.,3.));
+    if(layer<-.55)return 0.;
+    float ripples=93.*n(g/vec2(4076.,1010.))+71.*n(g/vec2(11341.,8712.))+39.*n(g/649.);
+    float z=(h-ripples)/252.;
+    float covering=fb(-.268,.658,layer);
+    if(z< -1.||z>1.46)return 0.;
+    vec3 v=vec3(g/vec2(1520.,561.),z*.79);
+    v.x+=.216*nv(v.yzx+4.);
+    v.y+=.171*nv(v.zxy*1.34);
+    v.z+=.089*nv(v*2.7+6.);
+    float billow=.407*fvol(v,oct,.589)+.135*fvol(v*3.9,min(oct,5),.544);
+    billow+=.119*(.33-abs(nv(v*2.083)))+.057*nv(v*26.7);
+    float volume=.413*layer+.185*covering+billow-.224;
+    float base=fb(-.82,-.197,z+.19*billow);
+    float cap=fb(.917,-.234,z-.38*billow-.29*layer);
+    return fb(-.176,.287,volume)*base*cap;
+}
+vec4 bake(vec3 d,ivec2 id){
+    if(d.z<.004)return vec4(0.);
+    float nearSide=shellDistance(vec3(0.),d,shellHeight-485.);
+    float farSide=shellDistance(vec3(0.),d,shellHeight+485.);
+    float jitter=hash2(id);
+    int taps=steps+int(float(steps)*.531*fb(.116,.018,d.z));
+    float ds=(farSide-nearSide)/float(taps);
+    vec4 result=vec4(0.);
+    for(int k=0;k<taps;k++){
+        vec3 p=d*(nearSide+ds*(float(k)+jitter));
+        float r=crystal(p,7);
+        if(r<.0005)continue;
+        float optical=0.,secondary=0.;
+        float span=92.;
+        for(int j=0;j<6;j++){
+            float rho=crystal(p+sun*span,max(2,5-j/2));
+            optical+=rho*span*.00296;
+            secondary+=rho*span*.00088;
+            span*=1.91;
+        }
+        float beam=exp(-optical);
+        float diffuse=exp(-secondary);
+        float loft=fb(-235.,274.,shellAltitude(p)-shellHeight);
+        float coverage=(1.-exp(-.00379*r*ds))*(1.-result.a);
+        result+=coverage*vec4(beam,diffuse,loft,1.);
+        if(result.a>.997)break;
+    }
+    return result;
+}
+void main(){
+    ivec2 id=ivec2(gl_GlobalInvocationID.xy)+shift;
+    vec2 uv=(vec2(id)+.5)/vec2(imageSize(dest));
+    float x=uv.x*2.-1.;
+    float az=frontArc*x+sign(x)*curveArc*sq(max(0.,abs(x)-edgeArc));
+    float z=uv.y*shellMax;
+    vec3 dir=vec3(vec2(sin(az),cos(az))*sqrt(1.-z*z),z);
+    imageStore(dest,id,bake(dir,id));
+}

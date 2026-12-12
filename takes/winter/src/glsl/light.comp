@@ -1,0 +1,51 @@
+#include "math.glsl"
+#include "field.glsl"
+layout(local_size_x=8,local_size_y=8) in;
+layout(rgba8, binding=0) writeonly uniform image2D dest;
+uniform vec4 domain;
+uniform ivec2 shift;
+uniform int farfield;
+uniform vec3 sun;
+float here(vec2 p){if(farfield==1)return hd(backfield,outer,p,0.);return elev(p);}
+void main(){
+ ivec2 id=ivec2(gl_GlobalInvocationID.xy)+shift;
+ vec2 p=domain.xy+(vec2(id)+.5)*domain.z;
+ float z=here(p);
+ vec2 v=normalize(sun.xy);
+ float tangent=sun.z/length(sun.xy);
+ float occ=-5.,step=domain.z;
+ float bias=.2*step;
+ float rise=-2048.;
+ for(float r=1.36*step;r<domain.w*.82;r+=max(step,r*.024)){
+    float q=here(p+v*r);
+    occ=max(occ,(q-z-bias-r*tangent)/(step*1.3+r*.014));
+    #if defined(DUSK) || defined(WINTER)
+    rise=max(rise,q-z-bias-r*tangent);
+    if(rise>61.)break;
+    #else
+    if(occ>1.3) break;
+    #endif
+ }
+ float sunlit=1.-fb(-.6,.6,occ);
+ float ao=0.,cavity=0.,shade=0.;
+ const int D=10;
+ mat2 rot=turn(TAU/float(D));
+ vec2 dir=vec2(.84,.543);
+ for(int i=0;i<D;i++){
+   float h=-1e2;
+   float cv=0.;
+   for(float r=1.7;r<375.;r*=2.02){
+      float slope=(here(p+dir*(r*step))-z)/(r*step);
+      h=max(h,slope);cv+=clamp(slope,-1.2,1.2);
+   }
+   ao+=max(0.,h)*inversesqrt(1.+h*h);
+   cavity+=cv;shade+=sat(-h);
+   dir=rot*dir;
+ }
+ ao=1.-ao/float(D);
+ float extra=shade/float(D);
+ #if defined(DUSK) || defined(WINTER)
+ extra=sat(.18+rise/73.);
+ #endif
+ imageStore(dest,id,vec4(sunlit,ao,.5+.125*cavity/float(D),extra));
+}

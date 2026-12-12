@@ -1,0 +1,39 @@
+#include "math.glsl"
+layout(local_size_x=16,local_size_y=16) in;
+layout(rg32f, binding=0) writeonly uniform image2D dest;
+uniform sampler2D form;
+uniform vec4 domain;
+uniform int phase;
+vec2 geth(ivec2 p){return texelFetch(form,clamp(p,ivec2(0),textureSize(form,0)-1),0).rg;}
+void main(){
+ ivec2 id=ivec2(gl_GlobalInvocationID.xy);
+ vec2 p=domain.xy+(vec2(id)+.5)*domain.z;
+ vec2 a=geth(id);
+ float z=a.x;
+ // Directed runoff, with deposition limits at the talus angle.
+ float curv=0.,dx=domain.z;
+ float hi=0.,lo=0.,up=0.,flux=0.,hard=fb(.04,.44,n(p/162.+11.)+.49*n(p/53.+33.)+.28*n(p/19.+387.));
+ float limit=.54+.17*hard+fb(145.,791.,z)*(.42+.79*hard);
+ float water=1.,sdiv=0.;
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+    if(i==0&&j==0)continue;
+    ivec2 o=ivec2(i,j);
+    vec2 h=geth(id+o);
+    float d=h.x-z;
+    float m=(i*j!=0)?.7071068:1.;
+    float s=d*m/dx;
+    hi=max(hi,s);lo=min(lo,s);curv+=d;
+    flux+=(max(s-limit,0.)+min(s+limit,0.))*dx*m;
+    if(s>0.){
+        water+=h.y*min(1.,s*s*.43/(.09+s*s))*m;
+        sdiv+=1.;
+    }
+ }
+ float smoothness=.13+.87*(1.-fb(15.,490.,z));
+ float speed=clamp(-lo,.015,2.);
+ water=clamp(1.+(water-1.)*min(1.,3.1/(.4+sdiv)),1.,36.);
+ float carve=min(.11,.0045*(water-1.))*speed*dx;
+ float deposit=flux*.133+curv*.0085*smoothness;
+ float outz=z+(deposit-carve)*fb(0.,6.,z);
+ imageStore(dest,id,vec4(outz,water,0.,0.));
+}

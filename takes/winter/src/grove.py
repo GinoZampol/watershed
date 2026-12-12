@@ -1,0 +1,297 @@
+"""Seeded scatter, species selection, fixed-per-shot levels of detail, and sunlight atlases."""
+import numpy as np
+import moderngl as gl
+import models
+from spruce import spruce
+from jungle import palm,rainforest,coastal_scatter,leaflets
+from shots import camera
+import math,hashlib
+from score import CACHE
+from pathlib import Path
+from functools import partial
+
+def sat(x):return np.clip(x,0.,1.)
+def smooth(a,b,x):
+    t=sat((x-a)/(b-a))
+    return t*t*(3.-2.*t)
+def lattice(a,b,c,d,cell,rng):
+    x,y=np.meshgrid(np.arange(a,b,cell,dtype='f4'),np.arange(c,d,cell,dtype='f4'))
+    x=x.reshape(-1);y=y.reshape(-1)
+    x+=cell*(rng.random(len(x),dtype='f4')*.97+.015)
+    y+=cell*(rng.random(len(y),dtype='f4')*.97+.015)
+    return x,y
+def noise(x,y,scale,lut):
+    xi=x/scale;yi=y/scale
+    i=np.floor(xi).astype('i4');j=np.floor(yi).astype('i4');u=smooth(0,1,xi-i);v=smooth(0,1,yi-j)
+    return ((1.-v)*((1.-u)*lut[j&255,i&255]+u*lut[j&255,(i+1)&255])+v*((1.-u)*lut[(j+1)&255,i&255]+u*lut[(j+1)&255,(i+1)&255])).astype('f4')
+def grade(field,x,y,step):
+    dx=(field.sample(x+step,y)-field.sample(x-step,y))*(.5/step)
+    dy=(field.sample(x,y+step)-field.sample(x,y-step))*(.5/step)
+    return 1./np.sqrt(1.+dx*dx+dy*dy)
+def pack(x,y,z,h,angle,spread,brightness,tint):
+    return np.stack(np.broadcast_arrays(x,y,z,h,angle,spread,brightness,tint),axis=1).astype('f4')
+def alpine(w,rng):
+    field=w.inner;r=rng.random
+    lut=rng.uniform(-1,1,(256,256)).astype('f4')
+    blocks=[]
+    for yl in range(-2400,4600,550):
+        x,y=lattice(-4590,3810,yl,yl+550,5.08,rng)
+        z=field.sample(x,y)
+        ok=(z>2.65)&(z<815.);x=x[ok];y=y[ok];z=z[ok]
+        tilt=grade(field,x,y,6.)
+        f=partial(noise,x,y,lut=lut)
+        shade=f(428)*.78+f(192)*.45+f(61)*.41+f(29)*.21+f(10)*.17
+        warmth=f(72)*.43+f(460)*.28
+        chance=smooth(.04,.44,.49+shade+.18*smooth(-270.,-870.,x)-.44*smooth(150.,550.,z)-.135*smooth(74.,0.,z))
+        prob=(.027+chance*.936)*smooth(.585,.865,tilt)*smooth(805.,412.,z)
+        keep=r(x.size)<prob
+        height=(13.+f(112)*3.4+3.1*chance)*(.46+r(len(x))*.69)*smooth(922.,452.,z)+1.4
+        heights=np.maximum(3.,height)
+        trees=pack(x,y,z-1.6,heights,r(x.size)*6.283,.91+r(x.size)*.59,.66+r(x.size)*.71,sat(.38+warmth+.48*(r(len(x))-.5)))
+        blocks.append(trees[keep])
+    yield 'fir',np.concatenate(blocks)
+    # Piles left by rockfall, outcrops and shore scree at the edge of the water.
+    x,y=lattice(-1550,1840,-1800,1880,5.19,rng)
+    z=field.sample(x,y)
+    slope=grade(field,x,y,5.)
+    f=partial(noise,x,y,lut=lut)
+    edge=smooth(6.,0.,abs(z))
+    rockfall=smooth(.48,.92,f(104)+.68*f(26)+.4*f(17))
+    prob=(edge*.74+.012+.21*rockfall+.083*smooth(.85,.51,slope))*smooth(.61,.91,slope)
+    m=(r(len(x))<prob)&(z>-2.4)
+    h=(.55+r(len(x))**3*3.86)*(1.+rockfall+1.1*(1.-slope))
+    yield 'rock',pack(x,y,z-.084*h,h,r(len(x))*math.tau,.92+r(len(x))*.43,.69+r(len(x))*.6,r(len(x)))[m]
+    x,y=lattice(-670,670,-1000,1000,1.68,rng)
+    z=field.sample(x,y)
+    m=(abs(z)<3.7)&(r(len(x))<.32)
+    h=.29+1.1*r(len(x))**2
+    yield 'rock',pack(x,y,z,h,r(len(x))*math.tau,1.,.51+r(len(x))*.62,r(len(x)))[m]
+
+def snowfield(w,rng):
+    field=w.inner;r=rng.random
+    lut=rng.uniform(-1,1,(256,256)).astype('f4')
+    x,y=lattice(-234,254,-306,295,4.18,rng)
+    z=field.sample(x,y)
+    slope=grade(field,x,y,1.8)
+    f=partial(noise,x,y,lut=lut)
+    stand=.553+f(64)*.473+f(38)*.38+.28*f(13)+.143*f(20)
+    chance=smooth(.043,.521,stand)*.896+.08
+    p=chance*smooth(.43,1.77,z)*smooth(.61,.85,slope)*smooth(97.,38.,z)
+    take=r(len(x))<p
+    h=(18.9+3.9*f(33)+2.4*f(21))*(.21+.94*r(len(x))**.64)*(.69+.35*chance)
+    yield 'spruce',pack(x,y,z-.43,h,r(len(x))*math.tau,.838+r(len(x))*.57,.75+r(len(x))*.45,sat( .473+.24*f(22)+.72*(r(len(x))-.5)))[take]
+    x,y=lattice(-164.,160.,-257.,208.,1.89,rng)
+    z=field.sample(x,y)
+    slope=grade(field,x,y,1.3)
+    f=partial(noise,x,y,lut=lut)
+    shore=smooth(2.07,.2,abs(z))
+    p=.007+smooth(.763,.59,slope)*.31+.46*shore+.03*smooth(.1,.51,f(17))
+    p*=np.where(z<-.78,.263,1.)
+    h=(.19+r(len(x))**2*1.41)*(1.+.49*f(5)+.28*f(26)+.27*smooth(1.,-.3,z))
+    yield 'rock',pack(x,y,z-.044*h,h,r(len(x))*math.tau,.87+r(len(x))*.64,.7+r(len(x))*.61,r(len(x)))[r(len(x))<p]
+    # Submerged rock bars. The stream function solver sees the same boulder shapes.
+    for band in (-172.,-129.,-87.,-43.,4.,38.,88.):
+        # Break each submerged moraine into outcrops and talus. Avoid straight rows.
+        size=rng.integers(3,6)
+        k=rng.integers(4,9,size)
+        banks=rng.uniform(-11.,11.,size)
+        run=band+rng.normal(0.,6.1,size)+banks*rng.uniform(-1.06,1.06)
+        y=np.repeat(run,k)+rng.normal(0.,2.34,k.sum())
+        center=29.*np.sin(y*.026+.7)+12.*np.sin(y*.059-.8)+4.*np.cos(y*.095+1.)
+        x=center+np.repeat(banks,k)+rng.normal(0.,2.3,k.sum())
+        z=field.sample(x,y)
+        m=z<.28
+        h=.236+1.73*r(len(x))**1.41
+        ratio=rng.uniform(.256,.971,len(x))
+        yield 'rock',pack(x,y,np.maximum(z,-h*ratio),h,r(len(x))*math.tau,.869+r(len(x))*.53,.624+r(len(x))*.71,r(len(x)))[m]
+    x,y=lattice(-121.,141.,-256.,176.,.71,rng)
+    z=field.sample(x,y)
+    m=(r(len(x))<.247)&(abs(z)<1.07)
+    yield 'rock',pack(x,y,z,.13+.58*r(len(x))**2,r(len(x))*math.tau,1.,.69+r(len(x))*.31,r(len(x)))[m]
+    # Ice-bonded scree accumulated at the edges of the snowy ledges.
+    x,y=lattice(-94.,113.,-204.,131.,.461,rng)
+    z=field.sample(x,y)
+    slope=grade(field,x,y,.51)
+    f=partial(noise,x,y,lut=lut)
+    clump=smooth(-.23,.59,.78*f(4.7)+.39*f(1.33)+.116*f(.6))
+    prob=.39*smooth(1.47,.37,abs(z))+.15*smooth(.71,.389,slope)+.007
+    m=(r(len(x))<prob*clump)&(z>-.43)
+    radius=(.072+.398*r(len(x))**3.25)*(.81+.678*clump)
+    yield 'rock',pack(x,y,z-radius*.19,radius,r(len(x))*math.tau,1.09+r(len(x))*.48,.603+r(len(x))*.65,r(len(x)))[m]
+def lakeside(w,rng):
+    # The birch and pine species coexist in stands. The mix follows damp
+    # gullies, drainage and exposure, and decreases towards the bare granite.
+    field=w.inner;r=rng.random
+    lut=rng.uniform(-1,1,(256,256)).astype('f4')
+    pines=[];leaves=[]
+    for yl in range(-1890,5370,385):
+        near=yl<2270
+        reach=min(4840,1840+int((yl+2000)*.655))
+        cell=5.03 if near else 7.13
+        x,y=lattice(-reach,reach+462,yl,yl+385.,cell,rng)
+        z=field.sample(x,y)
+        ok=z>.95;x=x[ok];y=y[ok];z=z[ok]
+        slope=grade(field,x,y,4.7)
+        f=partial(noise,x,y,lut=lut)
+        damp=f(154.)*.56+.39*f(72.)+.26*f(27.)+.18*f(14.)
+        pineProb=smooth(-.23,.608,damp+.1+smooth(64.,194.,z)*.409)
+        pine=r(len(x))<pineProb
+        foliage=f(157.)*.41+f(39.)*.32+.19*f(95.)+.23*f(622.)
+        chance=.057+.924*smooth(-.58,.11,.305+f(214.)*.37+f(84.)*.34+f(17.)*.13)
+        chance*=smooth(.673,.92,slope)*smooth(1.05,3.,z)
+        chance*=smooth(5520.,4280.,np.maximum(abs(x),abs(y)))*.32+.68
+        trees=r(len(x))<chance
+        h=(18.8+3.1*pine+5.33*f(64.)+2.25*f(23.))*(.48+.715*r(len(x))**.61)
+        h*=.664+.36*chance
+        if not near:h*=1.083
+        spread=(.83+.47*r(len(x)))*(1. if near else 1.21)
+        warmth=sat(.48+foliage+.31*(r(len(x))-.5))
+        light=.682+r(len(x))*.59+.134*f(29.)
+        a=pack(x,y,z-.87,h,r(len(x))*math.tau,spread,light,warmth)
+        pines.append(a[pine&trees]);leaves.append(a[(~pine)&trees])
+    yield 'fir',np.concatenate(pines)
+    yield 'broad',np.concatenate(leaves)
+    # Patches of smooth, exposed stone near water and on exposed summits.
+    x,y=lattice(-1540.,1730.,-1870.,2350.,4.7,rng)
+    z=field.sample(x,y)
+    slope=grade(field,x,y,5.)
+    f=partial(noise,x,y,lut=lut)
+    rough=smooth(.08,.52,f(42.)+.31*f(17.))
+    prob=(.48*smooth(4.34,0.,abs(z))+.39*smooth(.845,.653,slope)+.137*smooth(107.,138.,z))*rough
+    h=(.46+4.78*r(len(x))**2.5)*(.76+.57*rough)
+    m=(r(len(x))<prob)&(z>-2.)
+    yield 'rock',pack(x,y,z-h*.28,h,r(len(x))*math.tau,1.14+r(len(x))*.66,.74+r(len(x))*.39,r(len(x)))[m]
+def ranges(name):
+    if name=='alps':return ((-130.,120.,6900.,5550.),(0.,0.,9200.,5480.))
+    if name=='winter':return ((-18.,-7.,508.,625.),(0.,0.,534.,710.))
+    if name=='cove':return ((-44.,-12.,498.,603.),(-60.,0.,585.,612.))
+    return ((-533.,-1107.,7770.,1356.),(0.,410.,9620.,1450.))
+
+class Grove:
+    def __init__(self,w):
+        from world import clamp,info,setvals,settex,fixtex
+        self.w=w;ctx=w.ctx
+        self.prog=w.prog('plant.frag','plant.vert')
+        if w.name in ('cove','dusk'):w.tex['leafAtlas']=leaflets(ctx)
+        self.instances=[]
+        self.drawables=[]
+        self.sbox,self.cbox=ranges(w.name)
+        w.common.update(shadowBox=self.sbox,canopyBox=self.cbox)
+        maker=dict(alps=alpine,winter=snowfield,cove=coastal_scatter,dusk=lakeside).get(w.name)
+        if maker is not None:
+            rng=np.random.default_rng(5917)
+            import inspect
+            sig=hashlib.sha256((w.inner.signature+inspect.getsource(maker)+inspect.getsource(lattice)+inspect.getsource(grade)+inspect.getsource(pack)+inspect.getsource(noise)).encode()).hexdigest()
+            path=CACHE/f'instances-{w.name}-{w.inner.n}.npz'
+            plants=None
+            if path.exists():
+                with np.load(path) as data:
+                    if data['sig']==sig:plants=[(key.split('_')[0], data[key]) for key in data.files if key!='sig']
+            if plants is None:
+                plants=list(maker(w,rng))
+                np.savez(path,sig=sig,**{name+'_'+str(i):row for i,(name,row) in enumerate(plants)})
+            for name,rows in plants:
+                if not rows.size:continue
+                info(name,len(rows),'instances')
+                self.instances.append((name,rows))
+        self.n=4096 if w.draft else 8192
+        n=self.n
+        self.sun=clamp(ctx.depth_texture((n,n)))
+        self.sun.compare_func='>=';self.sun.filter=(gl.LINEAR,gl.LINEAR)
+        self.sky=clamp(ctx.texture((n//2,n//2),2,dtype='f1'))
+        self.dummy=clamp(ctx.depth_texture((4,4)))
+        self.dummy.compare_func='>='
+        self.sunfb=ctx.framebuffer([],self.sun)
+        self.skyfb=ctx.framebuffer([self.sky],ctx.depth_renderbuffer(self.sky.size))
+        w.tex.update(forestDepth=self.sun,canopy=self.sky)
+    def batch(self,name,model,instances):
+        ctx=self.w.ctx
+        v,idx=model
+        a=ctx.buffer(v.tobytes());b=ctx.buffer(idx.tobytes());c=ctx.buffer(instances.tobytes())
+        vao=ctx.vertex_array(self.prog,[(a,'3f 3f 2f 1f 1f','localPos','localNormal','tc','val','kind'),
+                                        (c,'4f 4f/i','plant','seed')],b,index_element_size=4)
+        self.drawables.append((vao,len(instances),idx.size//3,a,b,c))
+    def prepare(self,shot):
+        from world import info,setvals,settex
+        for vao,count,faces,*buffers in self.drawables:
+            vao.release()
+            for b in buffers:b.release()
+        self.drawables=[]
+        w=self.w;ctx=w.ctx
+        for name,rows in self.instances:
+            # One stable geometry choice for each tree throughout the shot.
+            dist=np.full(len(rows),1.e8,dtype='f4')
+            for u in np.linspace(0,1,5):
+                eye=camera(shot,u).pos
+                d=rows[:,:3]-np.asarray(eye,dtype='f4')
+                np.minimum(dist,np.sum(d*d,axis=1),out=dist)
+            dist=np.sqrt(dist);pixels=rows[:,3]*(2290 if not w.draft else 1540)/np.maximum(1.,dist)
+            if name=='rainforest':
+                lod=(pixels>127).astype('i4')+(pixels>219)+(pixels>359)+(pixels>550)
+                if w.draft:lod=np.minimum(lod,2)
+                count=7
+            if name=='palm':
+                lod=(pixels>140).astype('i4')+(pixels>321)
+                count=9
+            if name=='spruce':
+                lod=(pixels>117).astype('i4')+(pixels>215)+(pixels>392)+(pixels>675)
+                if w.draft:lod=np.minimum(lod,2)
+                count=7
+            if name=='fir':
+                lod=(pixels>13).astype('i4')+(pixels>29)+(pixels>65)+(pixels>144)
+                count=4
+            if name=='broad':
+                lod=(pixels>14).astype('i4')+(pixels>36)+(pixels>72)+(pixels>143)
+                if w.draft:lod=np.minimum(lod,2)
+                count=6
+            if name=='rock':
+                lod=(pixels>3).astype('i4')+(pixels>9)+(pixels>22)+(pixels>61)
+                lod[pixels<.89]=-1
+                count=6
+            if w.name=='dusk':
+                # Include the same trees for reflections. Limit clipping to
+                # lateral bounds, with room for the long shadows at sunset.
+                visible=np.zeros(len(rows),bool)
+                for u in np.linspace(-.04,1.04,7):
+                    c=camera(shot,u)
+                    yaw=math.radians(c.yaw)
+                    x=rows[:,0]-c.pos[0];y=rows[:,1]-c.pos[1]
+                    a=x*math.sin(yaw)+y*math.cos(yaw)
+                    b=x*math.cos(yaw)-y*math.sin(yaw)
+                    visible|=(a>-109.)&(abs(b)<a*1.04+664.)
+                lod[~visible]=-1
+            if w.name in ('cove','winter'):
+                # Retain geometry visible at any point in this flight. Reserve
+                # margin facing the sun for tall trees that can cast into frame.
+                visible=np.zeros(len(rows),bool)
+                for u in np.linspace(-.1,1.1,8):
+                    system=camera(shot,u).system()
+                    rel=rows[:,:3]-system['eye']
+                    depth=rel@system['camDir']
+                    side=rel@system['camRight']
+                    above=rel@system['camUp']
+                    a,b=system['lens']
+                    margin=54.+1.3*rows[:,3]
+                    visible|=(depth>-margin)&(abs(side)*a<depth+margin*math.hypot(a,1))&(abs(above)*b<depth+margin*math.hypot(b,1))
+                lod[~visible]=-1
+            for level in range(lod.max()+1):
+                subset=rows[lod==level]
+                for i in range(count):
+                    take=subset[i::count]
+                    if len(take):self.batch(name,(globals()[name] if name in ('spruce','rainforest','palm') else getattr(models,name))(i,level),take)
+        info('mesh',round(sum(n*f for _,n,f,*_ in self.drawables)*1.e-6,1),'M triangles')
+        ctx.disable(gl.BLEND|gl.CULL_FACE)
+        ctx.enable(gl.DEPTH_TEST);ctx.depth_func='>'
+        settex(self.prog,w.tex|dict(forestDepth=self.dummy,canopy=w.tex['randomTex']))
+        for i,fb in enumerate((self.sunfb,self.skyfb),1):
+            fb.use()
+            fb.clear(0,0,0,0,depth=0.)
+            setvals(self.prog,phase=i,**w.common)
+            for vao,count,*_ in self.drawables:vao.render(instances=count)
+            ctx.finish()
+        self.sky.build_mipmaps()
+        ctx.disable(gl.DEPTH_TEST)
+    def draw(self):
+        from world import settex,setvals
+        settex(self.prog,self.w.tex);setvals(self.prog,phase=0,**self.w.common,**self.w.uniforms)
+        for vao,count,*_ in self.drawables:vao.render(instances=count)

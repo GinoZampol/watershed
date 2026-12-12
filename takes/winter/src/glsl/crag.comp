@@ -1,0 +1,32 @@
+#include "math.glsl"
+layout(local_size_x=8,local_size_y=8) in;
+layout(rg32f, binding=0) writeonly uniform image2D dest;
+uniform sampler2D form;
+uniform vec4 domain;
+uniform ivec2 shift;
+float height(vec2 p){return textureLod(form,(p-domain.xy)/domain.w,0.).x;}
+float fault(vec2 p,float h){
+ vec2 a=p+vec2(.17*h,-.09*h);
+ a+=3.8*warp(p/52.+h*.00067);
+ vec2 slope=turn(.78)*a;
+ float j=vor(slope/24.);
+ float t=1.-abs(n(slope/21.+37.));
+ float v=1.-abs(n((turn(1.3)*a)/vec2(11.,38.)-159.));
+ float m=n(a/9.)+.52*n(slope/4.83)+.28*n(a/2.5);
+ float bed=sin(.247*h+.116*p.x-.087*p.y+n(p/36.)*.51);
+ return 6.*(j-.25)+2.4*(t-.5)+3.6*(v-.5)+1.55*m+1.6*bed;
+}
+void main(){
+ ivec2 id=ivec2(gl_GlobalInvocationID.xy)+shift;
+ vec2 p=domain.xy+(vec2(id)+.5)*domain.z;
+ float z=height(p);
+ vec2 a=vec2(7.,0.);
+ vec2 slope=vec2(height(p+a)-height(p-a),height(p+a.yx)-height(p-a.yx))/14.;
+ float s=length(slope);
+ float exposure=fb(.43,1.08,s+.124*f4(p/103.));
+ float d=fault(p,z);
+ float h=z+exposure*d*(.4+.72*fb(180.,841.,z));
+ h+=.46*f4(p/8.)*fb(7.,68.,z);
+ h+=max(0.,2.81*f4((p+vec2(113.,89.))/25.)-.52)*fb(26.,0.,abs(z));
+ imageStore(dest,id,vec4(h,0.,0.,1.));
+}

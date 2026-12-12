@@ -1,0 +1,40 @@
+#include "math.glsl"
+#include "rills.glsl"
+layout(local_size_x=8,local_size_y=8) in;
+layout(rg32f, binding=0) writeonly uniform image2D dest;
+uniform sampler2D form;
+uniform vec4 domain;
+uniform ivec2 shift;
+float height(vec2 p){return textureLod(form,(p-domain.xy)/domain.w,0.).x;}
+float fault(vec2 p,float h){
+ vec2 a=p+vec2(.17*h,-.09*h);
+ a+=3.8*warp(p/52.+h*.00067);
+ vec2 slope=turn(.78)*a;
+ float j=vor(slope/vec2(17.,29.)+.172*warp(slope/21.));
+ float t=1.-abs(n(slope/21.+37.));
+ float v=1.-abs(n((turn(1.3)*a)/vec2(11.,38.)-159.));
+ float m=n(a/9.)+.52*n(slope/4.83)+.28*n(a/2.5);
+ float bed=sin(.209*h+.146*p.x-.101*p.y+n(p/36.)*.69);
+ float interruption=fb(-.19,.67,f4(vec2(slope.x*.011,slope.y*.014)+21.));
+ float dip=.22*h+.21*p.y-.043*p.x+2.3*n(p/87.);
+ float faultFace=fb(.17,.48,abs(n(vec2(dip*.56,p.x*.028))));
+ float flake=abs(n((turn(.56)*a+vec2(.16*h,.77*h))/10.8)-.244*m);
+ float cleavage=n((turn(-.98)*p+vec2(-.29*h,.38*h))/vec2(5.,11.));
+ return 4.12*(j-.25)+2.91*(t-.5)+3.58*(v-.5)+2.92*m+1.09*bed+6.09*(faultFace-.51)*interruption+
+   2.67*(.341-flake)+1.97*cleavage;
+}
+void main(){
+ ivec2 id=ivec2(gl_GlobalInvocationID.xy)+shift;
+ vec2 p=domain.xy+(vec2(id)+.5)*domain.z;
+ float z=height(p);
+ vec2 a=vec2(7.,0.);
+ vec2 slope=vec2(height(p+a)-height(p-a),height(p+a.yx)-height(p-a.yx))/14.;
+ float s=length(slope);
+ float exposure=fb(.324,1.21,s+.155*f4(p/103.));
+ float d=fault(p,z);
+ float h=z+exposure*d*(.4+.72*fb(180.,841.,z));
+ h+=.46*f4(p/8.)*fb(7.,68.,z);
+ h+=max(0.,2.81*f4((p+vec2(113.,89.))/25.)-.52)*fb(26.,0.,abs(z));
+ h=bedShape(p,h);
+ imageStore(dest,id,vec4(h,0.,0.,1.));
+}

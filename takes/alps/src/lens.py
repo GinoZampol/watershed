@@ -1,0 +1,94 @@
+"""Linear-light camera exposure, subframe sampling and optical finish."""
+from shots import *
+from world import clamp,info,setvals,settex
+import moderngl as gl
+import time as tm
+from functools import lru_cache
+
+@lru_cache(None)
+def strata(n):
+    if n<=1:return [(0.,0.,0.)]
+    # Stable, stratified 3D pattern over pixel area and exposure interval.
+    root=np.arange(n,dtype=float)
+    t=(root+.5)/n-.5
+    import math
+    def choose(val):
+        return min([i for i in range(1,n) if math.gcd(i,n)==1],key=lambda q:abs(q/n-val))
+    k=choose(.41421356);j=choose(.75487767)
+    if n==8:k,j=3,7
+    if n==12:k,j=5,7
+    if n==16:k,j=7,11
+    if n==24:k,j=11,17
+    x=t[(root.astype(int)*k+n//5)%n]
+    y=t[(root.astype(int)*j+n//7)%n]
+    if n==8:
+        x=t[[4,1,7,3,6,0,5,2]];y=t[[1,5,4,7,0,2,6,3]]
+    if n==12:
+        x=t[[9,1,6,4,11,0,8,2,7,3,10,5]];y=t[[3,5,11,0,7,9,1,8,4,2,10,6]]
+    if n>=8:
+        # Pick an evenly spaced Latin hypercube with no alignment along
+        # primary screen or motion directions. Reuse it to keep static detail stable.
+        rng=np.random.default_rng(8321+n)
+        i,j=np.triu_indices(n,1)
+        def torus(a):
+            b=abs(a[...,i]-a[...,j])
+            return np.minimum(b,1.-b)**2
+        et=torus(t)
+        best=np.inf
+        for block in range(10):
+            rx=t[np.argsort(rng.random((256,n)),axis=1)]
+            ry=t[np.argsort(rng.random((256,n)),axis=1)]
+            ex=torus(rx);ey=torus(ry)
+            score=(.065/(.003+ex+ey)**2+.017/(.003+ex+et)**2+.017/(.003+ey+et)**2+
+                   1./(.004+ex+ey+et)**2).sum(axis=-1)
+            k=np.argmin(score)
+            if score[k]<best:
+                best=score[k];x=rx[k].copy();y=ry[k].copy()
+    return tuple(zip(t,x,y))
+
+class Film:
+    def __init__(self,w):
+        self.w=w;ctx=w.ctx
+        for name in ('gather','blur'):
+            p=w.prog(name+'.frag')
+            w.passes[name]=(p,ctx.vertex_array(p,[]))
+        def make(size):
+            c=clamp(ctx.texture(size,4,dtype='f2'))
+            return ctx.framebuffer([c])
+        self.sum=ctx.framebuffer([clamp(ctx.texture(w.size,4,dtype='f4'))]) if w.master else make(w.size)
+        self.pyramid=[make((max(2,w.width>>n),max(2,w.height>>n))) for n in range(1,8)]
+    def post(self,img,f=0):
+        w=self.w;ctx=w.ctx
+        layers={}
+        prev=img
+        for n,target in enumerate(self.pyramid):
+            target.use()
+            w.quad('blur',dict(level=prev),dict(first=int(n==0)))
+            prev=target.color_attachments[0]
+            layers['blur'+chr(65+n)]=prev
+        w.out.use()
+        w.quad('post',dict(sourceImg=img,**layers),dict(gain=w.gain,frameIndex=round(f)))
+        return w.out.read(components=3,alignment=1,dtype=w.precision)
+    def frame(self,shot,f,samples=8,shutter=.48,pace=None,mirror_group=1):
+        w=self.w;ctx=w.ctx
+        w.prepare(shot)
+        self.sum.clear()
+        points=strata(samples)
+        # A rough lake resolves the reflected environment more coarsely
+        # than the primary view. Recenter its render within each exposure group.
+        groups=tuple(points[i:i+mirror_group] for i in range(0,len(points),mirror_group))
+        for g in groups:
+          for k,(dt,x,y) in enumerate(sorted(g,key=lambda p:abs(p[0]-.5*(g[-1][0]+g[0][0])))):
+            start=tm.perf_counter()
+            when=f+.5+shutter*dt
+            c=framecam(shot,when)
+            img=w.draw(c,when/FPS,offset=(x,y),mirrorView=k==0)
+            self.sum.use()
+            ctx.enable(gl.BLEND);ctx.blend_func=gl.ONE,gl.ONE
+            w.quad('gather',dict(capture=img),dict(weight=1./samples))
+            ctx.disable(gl.BLEND)
+            if pace is not None:
+                ctx.finish()
+                if ctx.error!='GL_NO_ERROR':raise RuntimeError('OpenGL failure in exposure')
+                pace(tm.perf_counter()-start)
+        return self.post(self.sum.color_attachments[0],f)

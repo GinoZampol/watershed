@@ -1,0 +1,43 @@
+// Trace bundles of downwelling sunlight through the moving water normals.
+// The four targets are planes beneath the unperturbed surface in metres.
+layout(local_size_x=8,local_size_y=8) in;
+uniform sampler2D sea;
+uniform vec3 sun;
+uniform int clearFirst;
+uniform float scale;
+layout(r32ui,binding=0) uniform uimage2D energy;
+void deposit(ivec2 pos,int xOffset,int size,float amount){
+    ivec2 wrap=pos&(size-1);
+    imageAtomicAdd(energy,wrap+ivec2(xOffset,0),uint(round(4096.*amount)));
+}
+void scatter(vec2 hit,int xOffset,int size){
+    ivec2 base=ivec2(floor(hit));
+    vec2 b=fract(hit);
+    deposit(base,xOffset,size,(1.-b.x)*(1.-b.y));
+    deposit(base+ivec2(1,0),xOffset,size,b.x*(1.-b.y));
+    deposit(base+ivec2(0,1),xOffset,size,(1.-b.x)*b.y);
+    deposit(base+ivec2(1),xOffset,size,b.x*b.y);
+}
+void main(){
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    int size=textureSize(sea,0).x;
+    if(clearFirst!=0){
+        for(int i=0;i<4;i++)imageStore(energy,p+ivec2(i*size,0),uvec4(0));
+        return;
+    }
+    vec3 straight=refract(-sun,vec3(0.,0.,1.),.75188);
+    vec2 baseline=straight.xy/(-straight.z);
+    const vec4 depths=vec4(.68,1.52,3.15,6.6);
+    // Four rays per surface cell. Bilinear splats conserve the flux of a
+    // nearly collimated source and keep filaments from jumping between cells.
+    for(int j=0;j<4;j++){
+        vec2 source=vec2(p)+.5*vec2(j&1,j>>1)-.25;
+        vec3 surface=textureLod(sea,(source+.5)/float(size),0.).xyz;
+        vec3 N=normalize(vec3(-surface.yz,1.));
+        vec3 ray=refract(-sun,N,.75188);
+        vec2 direction=ray.xy/(-ray.z);
+        vec2 offset=(direction-baseline)*scale;
+        vec2 center=source+surface.x*direction*scale;
+        for(int i=0;i<4;i++)scatter(center+offset*depths[i],i*size,size);
+    }
+}

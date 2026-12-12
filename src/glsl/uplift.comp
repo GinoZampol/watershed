@@ -1,0 +1,92 @@
+#include "math.glsl"
+layout(local_size_x=8,local_size_y=8) in;
+layout(r32f, binding=0) writeonly uniform image2D dest;
+uniform sampler2D form;
+uniform float span;
+uniform vec4 domain;
+uniform ivec2 shift;
+uniform int farfield;
+float old(vec2 p){return textureLod(form,(p-domain.xy)/domain.w,0.).x;}
+vec2 grad(vec2 p,float r){
+ vec2 a=vec2(r,0.);
+ return vec2(old(p+a)-old(p-a),old(p+a.yx)-old(p-a.yx))/(2.*r);
+}
+// Intersect a tilted bundle of rock spurs with the surface. The two sides
+// of one slab need not weather at the same rate. On very steep slopes,
+// the cut follows the older bedding instead of the fall line.
+float slabs(vec2 p,float h,float k,float rough) {
+ vec2 r=vec2(p.x-.354*p.y-.278*h,.671*p.x+.752*p.y+.157*h);
+ r+=warp(p/520.+31.)*36.;
+ r+=.034*k*warp(p/(k*.48));
+ vec2 v=r/vec2(.714,1.37)/k+vec2(-41.28,7.218);
+ ivec2 c=ivec2(floor(v));
+ vec2 f=fract(v);
+ float relief=-40.;
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+    ivec2 o=ivec2(i,j);
+    vec4 param=rand4(vec2(c+o)+vec2(79.,-211.));
+    vec2 d=f-vec2(o)-.5-.827*(param.xy-.5);
+    d=turn(-.21+.53*(param.w-.5))*d;
+    float side=max(d.x*(.69+.66*param.w),-d.x*(1.12-.43*param.z));
+    float face=max(d.y*.71,-d.y*.93);
+    float ridge=max(side+.289*face,.67*face+.41*side);
+    float height=-ridge+.391*(param.z-.5)+.113*d.y;
+    relief=smax(relief,height,.037+.068*rough);
+ }
+ return relief+.284;
+}
+void main(){
+ ivec2 id=ivec2(gl_GlobalInvocationID.xy)+shift;
+ vec2 p=domain.xy+(vec2(id)+.5)*domain.z;
+ float z=old(p);
+ float strength=fb(45.,675.,z)*.9+.10*fb(10.,45.,z);
+ vec2 slope=grad(p,.19*span);
+ float tilt=length(slope);
+ float exposure=fb(.24,1.25,tilt);
+ float intact=fb(.38,1.3,tilt+strength*.26+f4(p/472.)*.42);
+ float k=span;
+ vec2 q=(p+.067*k*warp(p/(k*.73)))/k+vec2(27.5,31.7);
+ ivec2 cell=ivec2(floor(q));
+ float v=0.,w=0.;
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+   ivec2 c=cell+ivec2(i,j);
+   vec2 rnd=hash22(c);
+   vec2 r=vec2(c)+.5+.62*(rnd-.5);
+   vec2 d=q-r;
+   vec2 sl=grad((r-vec2(27.5,31.7))*k,.27*span);
+   vec2 a=normalize(vec2(-sl.y,sl.x)+.22*(rand4(vec2(c)).ba-.5));
+   a=turn(.77*(rnd.y-.5))*a;
+   float t=dot(a,d)*(.811+.427*rnd.x)+rnd.y+.093*n(2.81*q);
+   float f=cos(TAU*t);
+   float valley=1.-abs(cos(PI*t));
+   float weight=max(0.,exp(-3.65*dot(d,d))-.004);
+   v+=weight*((.55+.16*rnd.x)*f+.71*(.36-valley));
+   w+=weight;
+ }
+ float fissure=.852+.343*n((p+vec2(.467*z,-.29*z))/295.)+.169*n(p/83.);
+ // Some walls follow folded beds while others follow the direction of fall.
+ // At the toe of the cliff, deep scree nearly buries the old fluting.
+ float flute=fb(-.26,.527,.21+n(vec2(p.x+.41*z,p.y-.33*z)/285.)+.361*n(p/177.));
+ vec2 inclined=vec2(dot(p,vec2(.73,.39))-.14*z,dot(p,vec2(-.43,.57))+.66*z)/k;
+ inclined+=.139*warp(q/1.53);
+ float split=n(inclined*vec2(.83,1.31)-65.38);
+ float scallop=n(q*1.14)+.46*n(inclined*1.38);
+ float facies=.48*split-.82*abs(split)+.59*scallop+.27;
+ float channels=mix(facies,v/(w+.002)-.04,.26+.398*flute);
+ float erosion=k*(.037+.103*intact)*strength*channels*fissure;
+ erosion*=.31+.69*fb(.43,1.27,tilt+.311*strength);
+ if(farfield==0){
+   float hard=fb(.36,.978,tilt+.18*intact);
+   float lift=slabs(p,z,k,1.-hard);
+   float jagged=fb(-.616,.371, .791*n(p/537.+19.)+.318*n(p/219.)+.213*n(p/88.));
+   float size=fb(24.,166.,k);
+   float strengthBlock=hard*strength*(.66+.48*jagged);
+   erosion=erosion*.902+k*lift*strengthBlock*(.372+.284*size);
+ }
+ vec2 e=vec2(k*.173,0.);
+ float av=.25*(old(p+e)+old(p-e)+old(p+e.yx)+old(p-e.yx));
+ float result=z+erosion+(av-z)*mix(.44,.07,intact);
+ float edge=fb(.498,.421,max(abs(p.x),abs(p.y))/domain.w);
+ if(farfield!=0)edge=.81;
+ imageStore(dest,id,vec4(mix(z,result,edge)));
+}

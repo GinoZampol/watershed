@@ -1,0 +1,45 @@
+// Two transposed, inverse radix-2 transforms of a Hermitian wave spectrum.
+// One row per workgroup, two coefficients per lane. Both passes stay on chip.
+#ifndef COUNT
+#define COUNT 512
+#define BITS 9
+#endif
+layout(local_size_x=COUNT/2) in;
+layout(rg32f,binding=0) writeonly uniform image2D result;
+uniform sampler2D initial,rows;
+uniform int axis;
+uniform float time;
+shared vec2 work[COUNT];
+vec2 rotateComplex(vec2 u,vec2 v){return vec2(dot(u,v*vec2(1.,-1.)),dot(u,v.yx));}
+vec2 sampleWave(int x,int y){
+    bool negative=x>COUNT/2;
+    ivec2 pos=negative?ivec2(COUNT-x,(COUNT-y)&(COUNT-1)):ivec2(x,y);
+    vec3 inputValue=texelFetch(initial,pos,0).xyz;
+    float phase=-inputValue.z*time;
+    vec2 value=rotateComplex(inputValue.xy,vec2(cos(phase),sin(phase)));
+    return negative?vec2(value.x,-value.y):value;
+}
+void main(){
+    int lane=int(gl_LocalInvocationID.x);
+    int line=int(gl_WorkGroupID.x);
+    for(int k=0;k<2;k++){
+        int id=lane+k*(COUNT/2);
+        int x=int(bitfieldReverse(uint(id))>>(32-BITS));
+        work[id]=axis==0?sampleWave(x,line):texelFetch(rows,ivec2(x,line),0).rg;
+    }
+    barrier();
+    for(int size=1;size<COUNT;size*=2){
+        int i=lane&(size-1);
+        int start=(lane-i)*2+i;
+        float phase=3.141592653589793*float(i)/float(size);
+        vec2 a=work[start];
+        vec2 b=rotateComplex(work[start+size],vec2(cos(phase),sin(phase)));
+        work[start]=a+b;
+        work[start+size]=a-b;
+        barrier();
+    }
+    for(int k=0;k<2;k++){
+        int id=lane+k*(COUNT/2);
+        imageStore(result,ivec2(line,id),vec4(work[id]/float(COUNT),0.,0.));
+    }
+}

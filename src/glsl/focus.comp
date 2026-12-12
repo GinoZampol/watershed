@@ -1,0 +1,25 @@
+// Reconstruction of the finite angular extent of the sun and the detector
+// footprint. The kernel broadens as the rays traverse more water.
+layout(local_size_x=8,local_size_y=8) in;
+layout(r32ui,binding=0) readonly uniform uimage2D energy;
+layout(rgba16f,binding=1) writeonly uniform image2D result;
+uniform int axis;
+uniform sampler2D rowBlur;
+uniform vec4 inverseVariance;
+void main(){
+    ivec2 p=ivec2(gl_GlobalInvocationID.xy);
+    int size=imageSize(result).x;
+    vec4 sum=vec4(0.);
+    vec4 norm=vec4(0.);
+    for(int j=-4;j<=4;j++){
+        vec4 weights=exp(-inverseVariance*float(j*j));
+        vec4 energyAt;
+        if(axis==0){
+            ivec2 q=(p+ivec2(j,0))&(size-1);
+            for(int i=0;i<4;i++)energyAt[i]=float(imageLoad(energy,q+ivec2(i*size,0)).r)/16384.;
+        }else energyAt=texelFetch(rowBlur,(p+ivec2(0,j))&(size-1),0);
+        sum+=energyAt*weights;
+        norm+=weights;
+    }
+    imageStore(result,p,min(sum/norm,vec4(18.)));
+}

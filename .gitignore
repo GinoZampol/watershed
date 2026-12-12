@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.py[cod]
+.cache/
+/cache/
+/release/
+/proof/
+*.mp3
+*.wav
+*.mkv
+*.mp4
+*.partial
+.DS_Store
+Thumbs.db
+.env*

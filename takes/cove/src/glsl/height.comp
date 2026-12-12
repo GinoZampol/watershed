@@ -1,0 +1,13 @@
+#include "math.glsl"
+#include "terrain.glsl"
+layout(local_size_x=8,local_size_y=8) in;
+layout(r32f, binding=0) writeonly uniform image2D dest;
+uniform vec4 domain;
+uniform ivec2 shift;
+uniform int farfield;
+void main(){
+ ivec2 id=ivec2(gl_GlobalInvocationID.xy)+shift;
+ vec2 p=domain.xy+(vec2(id)+.5)*domain.z;
+ float z=elevation(p,farfield);
+ imageStore(dest,id,vec4(z));
+}

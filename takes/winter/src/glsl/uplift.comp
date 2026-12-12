@@ -1,0 +1,48 @@
+#include "math.glsl"
+layout(local_size_x=8,local_size_y=8) in;
+layout(r32f, binding=0) writeonly uniform image2D dest;
+uniform sampler2D form;
+uniform float span;
+uniform vec4 domain;
+uniform ivec2 shift;
+uniform int farfield;
+float old(vec2 p){return textureLod(form,(p-domain.xy)/domain.w,0.).x;}
+vec2 grad(vec2 p,float r){
+ vec2 a=vec2(r,0.);
+ return vec2(old(p+a)-old(p-a),old(p+a.yx)-old(p-a.yx))/(2.*r);
+}
+void main(){
+ ivec2 id=ivec2(gl_GlobalInvocationID.xy)+shift;
+ vec2 p=domain.xy+(vec2(id)+.5)*domain.z;
+ float z=old(p);
+ float strength=fb(45.,675.,z)*.9+.10*fb(10.,45.,z);
+ vec2 slope=grad(p,.19*span);
+ float tilt=length(slope);
+ float exposure=fb(.24,1.25,tilt);
+ float intact=fb(.38,1.3,tilt+strength*.26+f4(p/472.)*.42);
+ float k=span;
+ vec2 q=(p+.035*k*warp(p/(k*.58)))/k+vec2(27.5,31.7);
+ ivec2 cell=ivec2(floor(q));
+ float v=0.,w=0.;
+ for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+   ivec2 c=cell+ivec2(i,j);
+   vec2 rnd=hash22(c);
+   vec2 r=vec2(c)+.5+.62*(rnd-.5);
+   vec2 d=q-r;
+   vec2 sl=grad((r-vec2(27.5,31.7))*k,.27*span);
+   vec2 a=normalize(vec2(-sl.y,sl.x)+.22*(rand4(vec2(c)).ba-.5));
+   float t=dot(a,d)*(1.12+.34*rnd.x)+rnd.y;
+   float f=cos(TAU*t);
+   float valley=1.-abs(cos(PI*t));
+   float weight=max(0.,exp(-3.65*dot(d,d))-.004);
+   v+=weight*((.55+.16*rnd.x)*f+.71*(.36-valley));
+   w+=weight;
+ }
+ float erosion=k*(.037+.141*intact)*strength*(v/(w+.002)-.04);
+ vec2 e=vec2(k*.173,0.);
+ float av=.25*(old(p+e)+old(p-e)+old(p+e.yx)+old(p-e.yx));
+ float result=z+erosion+(av-z)*mix(.44,.07,intact);
+ float edge=fb(.498,.421,max(abs(p.x),abs(p.y))/domain.w);
+ if(farfield!=0)edge=.81;
+ imageStore(dest,id,vec4(mix(z,result,edge)));
+}
