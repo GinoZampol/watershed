@@ -108,6 +108,8 @@ dialog b{color:#fff}
  .stats{font-size:10px}
 }
 @media(max-width:385px){#tools .tray button{padding:0 5px}.folded #logo{display:none}.folded header{padding:0 5px}}
+#alpine4k{font-size:13px;width:100%;margin-top:9px;color:var(--a);border:1px solid #c4f7864a;background:#c4f78609;border-radius:9px;padding:9px 5px}
+#alpine4k:hover{background:#c4f7861e}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
@@ -130,6 +132,7 @@ dialog b{color:#fff}
 <div class="row"><label for="res">Grid resolution</label><select id="res"><option value="513">513 × 513</option><option value="1025" selected>1025 × 1025</option><option value="1537">1537 × 1537</option><option value="2049">2049 × 2049</option></select></div>
 <div id="shape"></div>
 <button id="generate"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg>Generate terrain</button>
+<a id="alpine4k" href="./alpine.html" title="Open the detailed Alpine renderer with this seed"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v12H3z"/><circle cx="12" cy="13" r="3.5"/></svg>Alpine · 4K capture</a>
 </section>
 <section>
 <div class="title">Environment</div>
@@ -167,6 +170,12 @@ dialog b{color:#fff}
 <p>This browser port uses <a href="https://github.com/Leonxlnx/watershed/tree/main/src/glsl" target="_blank" rel="noopener">Watershed’s GLSL terrain</a>. Water, light and vegetation use faster real-time approximations. The scene runs locally in WebGL 2.</p>
 </dialog>
 <script type="module">
+document.getElementById('alpine4k').addEventListener('click',function(){
+  const url = new URL('./alpine.html',location.href)
+  const seed = document.getElementById('seed')
+  if(seed.value && seed.validity.valid)url.searchParams.set('seed',seed.value)
+  this.href=url.href
+})
 import('./generator.js').catch(e=>{const s=document.querySelector('#status');s.hidden=false;s.className='glass bad';s.textContent='Cannot start the generator. '+e.message;console.error(e)})
 </script>
 </body>
