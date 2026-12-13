@@ -1,102 +1,173 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
-  <title>Watershed — A film by Leonxlnx</title>
-  <meta name="description" content="Watch Watershed, a 40-second aerial film by Leonxlnx. Explore eight shots and see how code creates mountains, trees, water and light.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23122624'/%3E%3Cpath d='M4 28 16 10 28 28M15 28 25 14 36 28M5 32h30' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
-  <link rel="preload" as="image" href="03-basin.jpg">
-  <link rel="stylesheet" href="film.css">
-  <script src="film.js" defer></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#131b1c">
+<title>Watershed • Terrain Generator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 42'%3E%3Crect width='42' height='42' rx='10' fill='%23152120'/%3E%3Cpath d='M4 28 16 10 28 28M15 28 25 14 36 28M5 32h30' fill='none' stroke='%23cef791' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--a:#c4f786;--text:#f7f9f4;--dim:#b3beb9;--line:#ffffff22;--panel:rgba(16,24,24,.92);--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+body{margin:0;overflow:hidden;background:#1a2526;color:var(--text);font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button,a,select,input{font:inherit;color:inherit}
+button,select{cursor:pointer}
+button,a{text-decoration:none;border:0;background:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;transition:background .16s}
+button{padding:0}
+button:hover,a:hover{background:#ffffff1a}
+button:active{transform:translateY(1px)}
+button:disabled,select:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--a);outline-offset:3px}
+svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:0}
+#view:active{cursor:grabbing}
+.glass{background:var(--panel);border:1px solid #ffffff25;box-shadow:0 6px 24px #07141226;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+#panel{position:fixed;top:20px;left:20px;border-radius:17px;width:295px;max-height:calc(100dvh - 40px);overflow:auto;scrollbar-width:thin;scrollbar-color:#55625a transparent}
+header,.row,.tray,.group,.stats,.title{display:flex;align-items:center;gap:10px}
+header{height:63px;padding:0 16px 0 19px}
+#logo{width:34px;height:31px;color:var(--a);stroke-width:1.7}
+h1{font-size:21px;font-weight:600;letter-spacing:-.7px;margin:0}
+header button{margin-left:auto}
+.icon{width:34px;height:34px;border-radius:8px;flex-shrink:0}
+#panel.folded{width:auto}
+.folded #controls,.folded h1{display:none}
+.folded header{height:44px;padding:0 6px 0 12px}
+.folded #fold svg{transform:rotate(180deg)}
+section{padding:16px 19px;border-top:1px solid var(--line)}
+.title,.cap{font:500 10px/1.5 var(--mono);letter-spacing:.13em;text-transform:uppercase;color:var(--dim)}
+.title{justify-content:space-between;margin:0 0 12px}
+select,#seed,.field{outline:none;border:1px solid #ffffff24;background:#ffffff0b;height:36px;border-radius:8px;padding:0 10px;min-width:0}
+select{appearance:none;padding-right:25px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='m3 5 4 4 4-4' fill='none' stroke='%23c8d1c8' stroke-width='1.4'/%3E%3C/svg%3E");background-position:calc(100% - 9px) center;background-repeat:no-repeat}
+option{background:#172021}
+#scene{width:100%;font-size:15px;font-weight:500;height:42px}
+#seed{flex:1;font:13px var(--mono);width:100%;appearance:textfield;-moz-appearance:textfield}
+#seed::-webkit-inner-spin-button{appearance:none}
+.row{justify-content:space-between;font-size:13px;gap:8px}
+.seed{margin-top:11px}
+.seed label{padding-right:7px}
+.field{display:flex;width:37px;align-items:center;justify-content:center}
+.param{margin-top:15px}
+.param:first-child{margin-top:0}
+output,.num{font:12px var(--mono);letter-spacing:-.02em;color:#e3eedb}
+input[type=range]{appearance:none;display:block;cursor:pointer;width:100%;margin:2px 0 -4px;height:18px;background:transparent;accent-color:var(--a)}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:linear-gradient(to right,var(--a) var(--pct),#ffffff35 var(--pct))}
+input[type=range]::-webkit-slider-thumb{appearance:none;background:var(--a);height:12px;width:12px;border-radius:50%;margin-top:-4.5px;box-shadow:0 1px 3px #0006}
+input[type=range]::-moz-range-track{height:3px;background:#ffffff35}
+input[type=range]::-moz-range-progress{height:3px;background:var(--a)}
+input[type=range]::-moz-range-thumb{background:var(--a);height:12px;width:12px;border:0}
+#res{height:30px;font:12px var(--mono)}
+#shape .param:first-child{margin-top:11px}
+#generate{background:var(--a);color:#152513;width:100%;height:41px;border-radius:9px;font-weight:600;margin-top:15px;gap:9px}
+#generate:hover{background:#d7ffa7}
+#reset{color:#d5e0dc;font:12px -apple-system,sans-serif;letter-spacing:0;padding:2px 5px}
+#credit{font-size:11px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 18px 14px;color:var(--dim);border-top:1px solid var(--line)}
+#credit a{gap:4px} #credit svg{width:12px;height:12px}
+#tools{position:fixed;right:20px;top:20px;display:flex;gap:10px}
+.tray{padding:4px;gap:3px;border-radius:12px}
+.tray button{height:34px;padding:0 12px;font-size:13px;border-radius:8px;font-weight:500}
+button[aria-pressed=true]{color:var(--a);background:#c4f7861e}
+#export{position:relative}
+#export summary{display:flex;list-style:none;padding:0 15px;gap:8px;font-weight:500;cursor:pointer;align-items:center;height:44px;border-radius:12px}
+#export summary::-webkit-details-marker{display:none}
+#menu{position:absolute;right:0;top:52px;padding:6px;border-radius:13px;min-width:196px}
+#menu button{display:flex;width:100%;padding:11px 10px;justify-content:space-between;font-size:13px;border-radius:8px}
+#menu small{color:var(--dim);font:10px var(--mono)}
+#right{position:fixed;right:20px;bottom:22px;display:flex;align-items:flex-end;flex-direction:column;gap:10px}
+#right .tray{flex-direction:column}
+#right .tray button{width:35px;padding:0}
+#right .tray button svg{width:19px;height:19px}
+.stats{font:11px var(--mono);padding:10px 14px;border-radius:10px;color:#ebf2ed;gap:13px}
+.stats span+span{border-left:1px solid var(--line);padding-left:13px}
+#status{position:fixed;left:calc(50% + 100px);bottom:24px;transform:translateX(-50%);padding:10px 17px;border-radius:12px;font-size:13px;max-width:min(400px,80vw);overflow-wrap:anywhere;white-space:pre-wrap;max-height:55vh;overflow:auto}
+#status.bad{background:#3a201ddd;border-color:#ffc4b7}
+#status.busy:before{content:'';display:inline-block;width:10px;height:10px;border:1.5px solid var(--a);border-top-color:transparent;border-radius:50%;animation:spin 1s linear infinite;margin-right:8px;vertical-align:-1px}
+@keyframes spin{to{transform:rotate(360deg)}}
+#hint{position:fixed;left:calc(50% + 20px);bottom:32px;transform:translateX(-50%);color:white;text-shadow:0 1px 6px #000,0 1px 2px #000;font-size:12px;pointer-events:none;white-space:nowrap}
+dialog{background:#18201f;color:#f6faf2;max-width:min(470px,93vw);max-height:89dvh;overflow:auto;border:1px solid #ffffff22;border-radius:16px;padding:24px}
+dialog::backdrop{background:#040d10aa;backdrop-filter:blur(6px)}
+dialog h2{margin:0 0 14px;font-size:21px;letter-spacing:-.55px}
+dialog p{margin:10px 0 0;color:#d4dfd9;line-height:1.55}
+dialog a{color:var(--a);text-decoration:underline}
+dialog .icon{float:right;font-size:21px}
+dialog b{color:#fff}
+#map{display:none}
+[hidden]{display:none!important}
+@media(min-width:761px) and (max-height:810px){
+ #panel{top:12px;left:12px;max-height:calc(100dvh - 24px)}
+ header{height:52px}section{padding:12px 17px}.param{margin-top:10px}.title{margin-bottom:8px}#credit{padding:9px 16px}.seed{margin-top:8px}#generate{margin-top:11px;height:38px}
+}
+@media(max-width:1180px){#hint{display:none}.stats{gap:8px}}
+@media(max-width:760px){
+ #panel{top:10px;left:10px;max-height:calc(100dvh - 20px);z-index:3;max-width:calc(100vw - 72px)}
+ #tools{top:10px;right:10px;gap:6px}
+ #tools .tray button{font-size:12px;padding:0 8px}
+ #export summary{height:44px;padding:0 12px}
+ #right{bottom:14px;right:10px}
+ #status{left:50%;bottom:62px;z-index:4}
+ #export summary span,.stats span:nth-child(2){display:none}
+ .stats{font-size:10px}
+}
+@media(max-width:385px){#tools .tray button{padding:0 5px}.folded #logo{display:none}.folded header{padding:0 5px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 </head>
 <body>
-  <main>
-    <img class="landscape" src="03-basin.jpg" alt="" fetchpriority="high">
-    <header>
-      <a class="brand" href="https://github.com/Leonxlnx/watershed" target="_blank" rel="noopener">
-        <svg width="48" height="32" viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-          <path d="M1 22 17 2 32 22M21 22 33 7 46 22M7 25h34M14 29h20"/>
-          <path d="m9 12 6-1 3 3 4-5M28 13l4 2 5-2"/>
-        </svg>
-        <span>A film by <b>Leonxlnx</b></span>
-      </a>
-      <nav aria-label="Film">
-        <button id="about">About</button>
-        <a class="source" href="https://github.com/GinoZampol/watershed" target="_blank" rel="noopener">Source
-          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg>
-        </a>
-      </nav>
-    </header>
-
-    <section class="intro" aria-label="Watch Watershed">
-      <p class="label kicker">A procedural short film</p>
-      <h1>Watershed</h1>
-      <div class="actions">
-        <a id="play" class="play" href="https://github.com/Leonxlnx/watershed/releases/download/v1.0.0/Watershed-HD.mp4">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2.4A1 1 0 0 1 4.5 1.5l9.1 5.6a1 1 0 0 1 0 1.8l-9.1 5.6A1 1 0 0 1 3 13.6Z"/></svg>
-          Play film
-        </a>
-        <span class="time">00:40</span>
-      </div>
-    </section>
-
-    <section class="index" aria-label="Explore the eight shots">
-      <div class="rail">
-        <h2 class="label">Shot index</h2><span></span>
-        <a class="download" href="https://github.com/Leonxlnx/watershed/releases/download/v1.0.0/Watershed.mp4" title="4K 60 fps MP4, 987 MB">
-          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>
-          Download 4K
-        </a>
-      </div>
-      <div id="shots"></div>
-      <noscript><a href="https://github.com/Leonxlnx/watershed/blob/main/docs/frames.md">See all eight frames</a></noscript>
-    </section>
-  </main>
-
-  <dialog id="details" aria-labelledby="aboutTitle">
-    <button class="close" aria-label="Close about" autofocus>×</button>
-    <p class="label">About the film</p>
-    <h2 id="aboutTitle">Watershed</h2>
-    <p>From a river threading through snowy firs to islands at sunset, the camera travels through four landscapes built in code.</p>
-    <p>Python lays out the scenes and moves the camera. OpenGL shaders shape the mountains, scatter light through the air and bend it through waves. Each of the 2,400 frames combines several views taken a fraction of a second apart.</p>
-    <p>Choose a shot to see its still and read how it was made.</p>
-    <dl>
-      <dt>Film &amp; renderer</dt><dd><a href="https://github.com/Leonxlnx/watershed">Leonxlnx ↗</a></dd>
-      <dt>Music</dt><dd><a href="https://mixkit.co/free-stock-music/tag/cinematic/">Vastness by Andrew Ev ↗</a></dd>
-      <dt>Original release</dt><dd><a href="https://github.com/Leonxlnx/watershed/releases/tag/v1.0.0">4K, 60 fps ↗</a></dd>
-      <dt>Web player &amp; fork</dt><dd><a href="https://github.com/GinoZampol/watershed">GinoZampol ↗</a></dd>
-    </dl>
-    <small>Playback uses the original 1080p release (202 MB). The 4K download is 987 MB.</small>
-  </dialog>
-
-  <dialog id="frame" aria-labelledby="frameTitle">
-    <div class="stage">
-      <button class="close" aria-label="Close shot" autofocus>×</button>
-      <a id="full" target="_blank" rel="noopener" title="Open full-size still"><img id="still" alt=""></a>
-      <div class="caption">
-        <div class="frame-head">
-          <span class="label" id="counter"></span>
-          <h2 id="frameTitle"></h2>
-          <button id="previous" class="arrow" aria-label="Previous shot">←</button>
-          <button id="next" class="arrow" aria-label="Next shot">→</button>
-        </div>
-        <p id="note"></p>
-        <button id="jump"></button>
-      </div>
-    </div>
-  </dialog>
-
-  <dialog id="cinema" aria-label="Watershed film">
-    <div class="stage">
-      <button class="close" aria-label="Close film" autofocus>×</button>
-      <video id="film" controls playsinline preload="none" poster="03-basin.jpg" aria-label="Watershed. An aerial flight from snow to sea. Music only."></video>
-      <div class="player-foot">
-        <span id="status" role="status">Watershed</span>
-        <a id="hd" href="https://github.com/Leonxlnx/watershed/releases/download/v1.0.0/Watershed-HD.mp4">Download HD <span>202 MB</span> ↓</a>
-      </div>
-    </div>
-  </dialog>
+<canvas id="view" aria-label="Interactive 3D terrain. Drag to orbit, scroll to zoom, right-drag to pan." tabindex="0"></canvas>
+<aside id="panel" class="glass">
+<header>
+<svg id="logo" viewBox="0 0 42 34"><path d="M2 25 15 6l12 19M16 25 28 10l12 15M6 29h30M11 33h20M10 14l4-1 3 3 3-3"/></svg>
+<h1>Watershed</h1>
+<button class="icon" id="fold" aria-label="Toggle generator controls" title="Toggle controls (H)" aria-expanded="true"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16m6-11-3 3 3 3"/></svg></button>
+</header>
+<div id="controls">
+<section>
+<div class="title"><label for="scene">Landscape</label><button id="reset">Reset</button></div>
+<select id="scene"><option value="alps">Alpine basin</option><option value="winter">Winter gorge</option><option value="cove">Tropical cove</option><option value="dusk">Sunset islands</option></select>
+<div class="row seed"><label for="seed">Seed</label><input id="seed" type="number" step="1" min="0" max="4294967295" value="413121" inputmode="numeric">
+<button class="field" id="shuffle" title="Generate a random seed" aria-label="Randomize seed and generate"><svg viewBox="0 0 24 24"><path d="M3 6h3c6 0 6 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 3-1 4-3m4-6c1-2 2-3 4-3h3m-4-4 4 4-4 4"/></svg></button></div>
+</section>
+<section>
+<div class="row"><label for="res">Grid resolution</label><select id="res"><option value="513">513 × 513</option><option value="1025" selected>1025 × 1025</option><option value="1537">1537 × 1537</option><option value="2049">2049 × 2049</option></select></div>
+<div id="shape"></div>
+<button id="generate"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg>Generate terrain</button>
+</section>
+<section>
+<div class="title">Environment</div>
+<div id="weather"></div>
+</section>
+<footer id="credit"><a href="https://github.com/Leonxlnx/watershed" target="_blank" rel="noopener">Generator by Leonxlnx ↗</a><a href="https://github.com/GinoZampol/watershed" target="_blank" rel="noopener">View source ↗</a></footer>
+</div>
+</aside>
+<div id="tools">
+<div class="tray glass" aria-label="View mode"><button id="land" aria-pressed="true">Terrain</button><button id="height" aria-pressed="false">Height</button><button id="wire" aria-pressed="false">Mesh</button></div>
+<details id="export"><summary class="glass" aria-label="Export terrain"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg><span>Export</span></summary>
+<div id="menu" class="glass">
+<button id="png">Heightmap <small>16-BIT PNG</small></button>
+<button id="raw">Height grid <small>FLOAT32</small></button>
+<button id="obj">Terrain mesh <small>OBJ</small></button>
+<button id="json">Settings <small>JSON</small></button>
+<button id="share">Copy scene link <small>URL</small></button>
+</div></details>
+</div>
+<div id="right">
+<div class="tray glass">
+<button id="home" class="icon" title="Reset camera (R)" aria-label="Reset camera"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10H3zM10 20v-7h4v7"/></svg></button>
+<button id="top" class="icon" title="Top view (T)" aria-label="Top view"><svg viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg></button>
+<button id="rotate" class="icon" title="Auto orbit" aria-label="Auto orbit" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M6 16C-4 12 4 6 12 6s15 6 5 10c-3 1-5 1-8 1m3-3-3 3 3 3"/><circle cx="12" cy="10" r="2"/></svg></button>
+<button id="help" class="icon" title="Controls and generator details" aria-label="Controls and generator details"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-2 1-2 2-2 2.5m0 3h0"/></svg></button>
+</div>
+<div class="stats glass" id="stats" hidden><span id="area"></span><span id="spacing"></span><span id="range"></span></div>
+</div>
+<div id="hint" hidden>Drag to orbit　·　Scroll to zoom　·　Right-drag to pan</div>
+<div id="status" role="status" class="glass busy">Starting the terrain engine…</div>
+<dialog id="guide"><button class="icon" id="close" aria-label="Close">×</button><h2>Explore the terrain</h2>
+<p><b>Orbit</b> by dragging. Scroll or pinch to zoom. Right-drag or use two fingers to pan. Double-click to focus on a point. Use <b>W A S D</b> to fly, <b>Q / E</b> to descend and rise, and Shift for speed. R resets the camera, T looks down and H toggles the panel.</p>
+<p><b>Generate</b> runs the landscape equations on your GPU. Change the seed for new detail within a landscape, or select a different landscape for a new layout. In the alpine basin, five uplift passes shape the ridges before erosion and rock fractures.</p>
+<p><b>Height</b> shows elevation. <b>Mesh</b> reveals the triangles. Export the full grid as a north-up 16-bit grayscale PNG or little-endian float32 metres. Save the settings alongside it for bounds and vertical scale. OBJ exports a terrain mesh up to 513 vertices per side.</p>
+<p>This browser port uses <a href="https://github.com/Leonxlnx/watershed/tree/main/src/glsl" target="_blank" rel="noopener">Watershed’s GLSL terrain</a>. Water, light and vegetation use faster real-time approximations. The scene runs locally in WebGL 2.</p>
+</dialog>
+<script type="module">
+import('./generator.js').catch(e=>{const s=document.querySelector('#status');s.hidden=false;s.className='glass bad';s.textContent='Cannot start the generator. '+e.message;console.error(e)})
+</script>
 </body>
 </html>
