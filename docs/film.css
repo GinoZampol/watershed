@@ -1,0 +1,182 @@
+:root {
+  --edge: clamp(24px, 5vw, 112px);
+  --paper: #fcfcf6;
+  --dark: #0a110f;
+  --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+  color: var(--paper);
+  background: var(--dark);
+  font: 16px/1.45 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box }
+body, h1, h2, p, dd { margin: 0 }
+img { display: block; width: 100% }
+button, a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent }
+button { padding: 0; font: inherit; border: 0; background: none; cursor: pointer }
+:focus-visible { outline: 2px solid #fff; outline-offset: 5px }
+main {
+  isolation: isolate;
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(26px, 4.8vh, 60px) var(--edge) clamp(28px, 5vh, 62px);
+}
+.landscape, main::after {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  object-fit: cover;
+  object-position: 55% 9%;
+  z-index: -2;
+}
+main::after {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(180deg, #06122077, transparent 26%, transparent 46%, #03100e70 69%, #060e0df5 100%),
+              linear-gradient(72deg, #030c11a6 5%, #04131b25 50%, transparent 75%);
+}
+header, nav, .brand, .source, .play, .actions, .rail, .download, .frame-head, .player-foot {
+  display: flex;
+  align-items: center;
+}
+header, .player-foot { justify-content: space-between }
+header { font-size: 15px; text-shadow: 0 1px 5px #0c202a66 }
+.brand { gap: 16px }
+.brand b { font-weight: 600 }
+nav { gap: clamp(18px, 3.1vw, 56px) }
+nav > * { padding-block: 9px; font-weight: 500; transition: opacity .2s }
+.source { gap: 6px }
+.intro { margin-block: auto; padding: 9vh 0 7vh }
+.label, #shots span:first-of-type, .time, #jump {
+  font: 500 11px/1.3 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: .15em;
+}
+.kicker { margin: 0 0 10px 5px; font-size: clamp(11px, .87vw, 15px); letter-spacing: .22em }
+h1, dialog h2 { font-family: 'Times New Roman', Times, serif; font-weight: 400; letter-spacing: -.055em; line-height: .96 }
+h1 { margin-left: -.047em; font-size: clamp(84px, min(11.9vw, 18.5vh), 242px) }
+.actions { gap: 20px; margin: clamp(24px, 4.6vh, 54px) 0 0 4px }
+.play {
+  gap: 12px;
+  padding: 16px 27px 16px 24px;
+  border-radius: 100px;
+  background: var(--paper);
+  color: #0d1816;
+  font-size: 16px;
+  font-weight: 500;
+  transition: transform .22s;
+}
+.time { font-size: 14px; letter-spacing: .045em }
+.index { min-width: 0 }
+.rail { gap: 22px; margin-bottom: 16px }
+.rail > span { flex: 1; background: #ffffff52; height: 1px }
+.download { font-size: 13px; gap: 9px; padding-block: 6px }
+#shots { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: clamp(10px, 1.08vw, 22px) }
+#shots button { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 9px; text-align: left; font-size: clamp(13px, 1.04vw, 17px) }
+#shots img { aspect-ratio: 16/9; object-fit: cover; border-radius: 3px; transition: transform .24s, box-shadow .22s; background: #182622 }
+#shots span:first-of-type { letter-spacing: .02em; color: #c1cdc7 }
+#shots span:last-child { white-space: nowrap }
+body:has(dialog[open]) { overflow: hidden }
+dialog {
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  width: min(94vw, 1400px, 147vh);
+  max-width: none;
+  max-height: 95dvh;
+  border-radius: 8px;
+  border: 0;
+  background: var(--dark);
+  color: inherit;
+  overscroll-behavior: contain;
+}
+dialog::backdrop { background: #020909e8; backdrop-filter: blur(12px) }
+.close, .arrow {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  font-size: 23px;
+  line-height: 1;
+  background: #0c1415a6;
+  border: 1px solid #ffffff55;
+}
+.close { position: absolute; z-index: 1; top: 14px; right: 14px; font-weight: 300 }
+dialog a, #jump { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: #98aea9 }
+#details { width: min(94vw, 545px); padding: clamp(26px, 5vw, 46px); background: #12201f; color: #d3ded7 }
+#details h2 { font-size: 58px; margin: 24px 0; color: white }
+#details p + p { margin-top: 12px }
+#details dl { display: grid; grid-template-columns: 1fr auto; gap: 12px; font-size: 14px; margin: 24px 0; border-top: 1px solid #ffffff33; padding-top: 22px }
+dd { text-align: right }
+#details small { color: #b6c4be }
+#frame { width: min(94vw, 1300px, calc((96dvh - 212px) * 16 / 9)); min-width: min(94vw, 610px) }
+#full { display: block; cursor: zoom-in }
+#still, video { display: block; width: 100%; aspect-ratio: 16/9; background: #010404; object-fit: contain }
+.caption { padding: 21px 28px 25px }
+.frame-head { gap: 14px }
+.frame-head h2 { flex: 1; font-size: 36px; letter-spacing: -.035em }
+#counter { color: #b6c4be }
+#note { max-width: 78ch; margin: 12px 0; color: #ccd5d1 }
+#jump { padding-block: 7px; letter-spacing: .07em; font-size: 12px }
+.player-foot { gap: 12px; padding: 16px 23px; font-size: 14px; color: #c5d2cd }
+#hd { color: white; white-space: nowrap }
+#hd span { font-size: 12px; margin-inline: 5px }
+@media (hover: hover) {
+  nav > *:hover, .download:hover, .brand:hover, dialog a:hover { opacity: .8 }
+  #shots button:hover img { box-shadow: 0 0 0 2px #fff; transform: translateY(-4px) }
+  .play:hover { transform: translateY(-3px) }
+  .arrow:hover, .close:hover { background: #384642 }
+}
+@media (max-width: 930px) {
+  #shots { grid-template-columns: repeat(4, 1fr); gap: 18px 12px }
+  .intro { padding: 9vh 0 7vh }
+  h1 { font-size: 15vw }
+  #shots button { gap: 6px 7px }
+}
+@media (max-width: 640px) {
+  :root { --edge: 5.3vw }
+  main { padding-block: max(19px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-bottom)) }
+  .landscape { object-position: 59% 0; height: 85% }
+  main::after { background: linear-gradient(180deg,#07122294,transparent 23%,#05161760 43%,#060f0db3 61%,var(--dark) 85%) }
+  header { font-size: 13px }
+  .brand { gap: 8px }
+  .brand svg { width: 32px }
+  .intro { padding: 19vh 0 9vh }
+  .kicker { margin-left: 2px; font-size: 10px }
+  h1 { font-size: 19.8vw }
+  .actions { margin: 23px 0 0 1px; gap: 16px }
+  .play { padding: 13px 22px; font-size: 15px; gap: 10px }
+  .time { font-size: 13px }
+  .rail { gap: 12px; margin-bottom: 12px }
+  .download { font-size: 12px }
+  #shots { gap: 17px 9px }
+  #shots button { font-size: 12px }
+  #shots img { aspect-ratio: 1.32 }
+  #shots span:first-of-type { display: none }
+  .caption { padding: 18px }
+  .frame-head { gap: 8px }
+  .frame-head h2 { font-size: 27px }
+  .arrow, .close { width: 36px; height: 36px }
+  #counter { font-size: 10px; letter-spacing: 0 }
+  #note { font-size: 15px }
+  #details { font-size: 15px }
+  #details dl { font-size: 13px }
+  .player-foot { padding: 15px; font-size: 12px }
+  #hd span { display: none }
+  #cinema { overflow: visible }
+  #cinema .close { top: -50px; right: 0 }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .intro { padding: 8vh 0 }
+  h1 { font-size: 18vh }
+  #cinema { width: min(94vw, 165dvh) }
+  #cinema .player-foot { display: flex; padding: 7px 12px; font-size: 12px }
+  video { max-height: calc(95dvh - 44px) }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important }
+}
