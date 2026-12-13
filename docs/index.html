@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Watershed — A film by Leonxlnx</title>
+  <meta name="description" content="Watch Watershed, a 40-second aerial film by Leonxlnx. Explore eight shots and see how code creates mountains, trees, water and light.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='8' fill='%23122624'/%3E%3Cpath d='M4 28 16 10 28 28M15 28 25 14 36 28M5 32h30' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E">
+  <link rel="preload" as="image" href="03-basin.jpg">
+  <link rel="stylesheet" href="film.css">
+  <script src="film.js" defer></script>
+</head>
+<body>
+  <main>
+    <img class="landscape" src="03-basin.jpg" alt="" fetchpriority="high">
+    <header>
+      <a class="brand" href="https://github.com/Leonxlnx/watershed" target="_blank" rel="noopener">
+        <svg width="48" height="32" viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path d="M1 22 17 2 32 22M21 22 33 7 46 22M7 25h34M14 29h20"/>
+          <path d="m9 12 6-1 3 3 4-5M28 13l4 2 5-2"/>
+        </svg>
+        <span>A film by <b>Leonxlnx</b></span>
+      </a>
+      <nav aria-label="Film">
+        <button id="about">About</button>
+        <a class="source" href="https://github.com/GinoZampol/watershed" target="_blank" rel="noopener">Source
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg>
+        </a>
+      </nav>
+    </header>
+
+    <section class="intro" aria-label="Watch Watershed">
+      <p class="label kicker">A procedural short film</p>
+      <h1>Watershed</h1>
+      <div class="actions">
+        <a id="play" class="play" href="https://github.com/Leonxlnx/watershed/releases/download/v1.0.0/Watershed-HD.mp4">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2.4A1 1 0 0 1 4.5 1.5l9.1 5.6a1 1 0 0 1 0 1.8l-9.1 5.6A1 1 0 0 1 3 13.6Z"/></svg>
+          Play film
+        </a>
+        <span class="time">00:40</span>
+      </div>
+    </section>
+
+    <section class="index" aria-label="Explore the eight shots">
+      <div class="rail">
+        <h2 class="label">Shot index</h2><span></span>
+        <a class="download" href="https://github.com/Leonxlnx/watershed/releases/download/v1.0.0/Watershed.mp4" title="4K 60 fps MP4, 987 MB">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 1v12m-5-5 5 5 5-5M2 13v5h16v-5"/></svg>
+          Download 4K
+        </a>
+      </div>
+      <div id="shots"></div>
+      <noscript><a href="https://github.com/Leonxlnx/watershed/blob/main/docs/frames.md">See all eight frames</a></noscript>
+    </section>
+  </main>
+
+  <dialog id="details" aria-labelledby="aboutTitle">
+    <button class="close" aria-label="Close about" autofocus>×</button>
+    <p class="label">About the film</p>
+    <h2 id="aboutTitle">Watershed</h2>
+    <p>From a river threading through snowy firs to islands at sunset, the camera travels through four landscapes built in code.</p>
+    <p>Python lays out the scenes and moves the camera. OpenGL shaders shape the mountains, scatter light through the air and bend it through waves. Each of the 2,400 frames combines several views taken a fraction of a second apart.</p>
+    <p>Choose a shot to see its still and read how it was made.</p>
+    <dl>
+      <dt>Film &amp; renderer</dt><dd><a href="https://github.com/Leonxlnx/watershed">Leonxlnx ↗</a></dd>
+      <dt>Music</dt><dd><a href="https://mixkit.co/free-stock-music/tag/cinematic/">Vastness by Andrew Ev ↗</a></dd>
+      <dt>Original release</dt><dd><a href="https://github.com/Leonxlnx/watershed/releases/tag/v1.0.0">4K, 60 fps ↗</a></dd>
+      <dt>Web player &amp; fork</dt><dd><a href="https://github.com/GinoZampol/watershed">GinoZampol ↗</a></dd>
+    </dl>
+    <small>Playback uses the original 1080p release (202 MB). The 4K download is 987 MB.</small>
+  </dialog>
+
+  <dialog id="frame" aria-labelledby="frameTitle">
+    <div class="stage">
+      <button class="close" aria-label="Close shot" autofocus>×</button>
+      <a id="full" target="_blank" rel="noopener" title="Open full-size still"><img id="still" alt=""></a>
+      <div class="caption">
+        <div class="frame-head">
+          <span class="label" id="counter"></span>
+          <h2 id="frameTitle"></h2>
+          <button id="previous" class="arrow" aria-label="Previous shot">←</button>
+          <button id="next" class="arrow" aria-label="Next shot">→</button>
+        </div>
+        <p id="note"></p>
+        <button id="jump"></button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="cinema" aria-label="Watershed film">
+    <div class="stage">
+      <button class="close" aria-label="Close film" autofocus>×</button>
+      <video id="film" controls playsinline preload="none" poster="03-basin.jpg" aria-label="Watershed. An aerial flight from snow to sea. Music only."></video>
+      <div class="player-foot">
+        <span id="status" role="status">Watershed</span>
+        <a id="hd" href="https://github.com/Leonxlnx/watershed/releases/download/v1.0.0/Watershed-HD.mp4">Download HD <span>202 MB</span> ↓</a>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
