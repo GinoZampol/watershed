@@ -1,4 +1,35 @@
-# Watershed
+# Watershed terrain generator
+
+**[Launch the interactive generator](https://ginozampol.github.io/watershed/)** · [Alpine basin](https://ginozampol.github.io/watershed/#scene=alps) · [Winter gorge](https://ginozampol.github.io/watershed/#scene=winter) · [Tropical cove](https://ginozampol.github.io/watershed/#scene=cove) · [Sunset islands](https://ginozampol.github.io/watershed/#scene=dusk)
+
+This fork ports [Leonxlnx’s Watershed](https://github.com/Leonxlnx/watershed) terrain equations to WebGL 2. Your browser computes elevations on your GPU and builds a 3D world from them. It needs hardware acceleration and floating-point render targets. Try a 513 × 513 grid on smaller devices.
+
+1. Choose a landscape for the overall shape. Use the shuffle button beside **Seed** to regenerate, or type a seed and press **Generate terrain**. The seed varies detail within each landscape. In the alpine basin, try 0 and 24 erosion passes at the same seed.
+2. Drag to orbit, scroll to zoom, double-click to focus, or fly with **W A S D** and **Q E**. **T** looks down, **R** resets the camera and **H** hides the panel.
+3. Switch between **Terrain**, **Height** and **Mesh**. Use **Export → Copy scene link** to share the generator settings. To preserve exact elevations across GPUs, keep the exported grid.
+
+### Export to a game
+
+Save **Height grid** and **Settings** together from the same generation. The RAW file stores little-endian float32 elevations in metres, starting in the northwest corner. Columns run east and rows run south. JSON includes spacing, bounds and the water level. The 16-bit grayscale PNG decodes as `height = offset + pixel * metresPerCode` using the JSON values under `png`. The grid includes both endpoints. Water, trees and sky are separate from the ground.
+
+PNG and RAW retain the full grid up to 2,049 × 2,049. The largest grid skips alternate vertices in the live preview to save memory. OBJ exports ground geometry up to 513 × 513 vertices with Y up.
+
+### Modify the browser generator
+
+Run this from the repository root and open [localhost:8000](http://localhost:8000/). The page loads Three.js r180 from jsDelivr. No Python packages or bundling step are needed for the browser version.
+
+```sh
+python3 -m http.server 8000 --bind 127.0.0.1 --directory docs
+```
+
+- [docs/index.html](docs/index.html) contains the editor, keyboard guide, styling and module imports.
+- [docs/generator.js](docs/generator.js) contains the editable web implementation. Search for `presets` to change the scale, camera and environment, or `inputs` to adjust the controls. The sections named `ground`, `water`, `vegetation` and `export` each handle one part of the scene.
+- The `GLSL` block inside `terrainCore` embeds seven files from [src/glsl](src/glsl). Edit that block for the browser. The original Python renderer reads the separate files in `src/glsl`. The browser converts compute invocations to floating-point fragment passes. The alpine basin runs height, five scales of uplift, runoff and erosion, then rock fractures. The other landscapes have their own height functions.
+- The browser uses smaller terrain domains and real-time water, vegetation and lighting. The original offline renderer and its build notes remain below. GitHub Pages serves the `docs` folder on `main`.
+
+---
+
+## Original Watershed project
 
 A 40-second flight from a snowbound river to a chain of islands at sunset. Eight shots in native 4K at 60 fps, rendered on a laptop with integrated graphics.
 
